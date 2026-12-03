@@ -251,3 +251,46 @@ node scripts/build-eqtable.mjs 3   # eventId
 
 `fetch-master.mjs` は `eqattack` / `eqrate` も取得するので、投入後に実行すれば
 `out/` の生成結果と突き合わせて差分を確認できる。
+
+---
+
+# 新規形態(改装・新艦)の追加
+
+ゲームに新しい改装が実装されたら、公式マスタ(api_start2)と shiplist を突き合わせて
+追加行を生成する。艦隊分析コードの `ship_id` は api_start2 の `api_mst_ship.api_id`
+(= `shiplist.bannerId`)なので、ここで漏れた形態は分析コードを取り込んでも解決できない。
+
+```sh
+out\pull-kc-web.bat /nopause /quiet   # kc-web を最新化(START2.json とバナー画像を public\ へ)
+node scripts/fetch-master.mjs           # shiplist を最新化
+node scripts/build-new-ships.mjs        # --check を付けると更新対象があるとき終了コード 1
+```
+
+| 出力 | 内容 | シートへの反映 |
+|---|---|---|
+| `out/shiplist_new.csv` | 新規形態の全項目(列名 = Firestore のフィールド名) | `id` を空のまま**シート末尾に追記** |
+| `out/shiplist_changes.csv` | 既存ドキュメントの変更(bannerId の誤り、ground_atk の波及。id・項目・新旧の値) | `id` の行を探して該当セルを書き換える |
+| `out/new_ships_report.md` | 推定の根拠・警告・参考情報 | 警告が0件であることを確認する |
+
+```sh
+cd D:\src\firebase-maintenance
+node index.js sync   --collections shiplist
+# 上の2つの CSV を反映
+node index.js export --collections shiplist
+```
+
+## 値の決め方
+
+- 名前・艦種・速力・読み — 公式マスタ。艦種表記(shipType / filterId)は既存行の多数決で対応付ける。
+- orig・class・nationality・spGroupId — 改装元(`api_aftershipid` が自分を指す形態)から継承。
+  改装元が無い新艦は class・nationality を手で埋める(警告に出る)。
+- updateLevel — 改装元 + 1。
+- libraryId — 図鑑番号。1700番台以降の追加形態は図鑑番号が実装順で飛ぶため、
+  既存の流儀(○○改二補)に合わせて `10000 + 改装元の libraryId` にする。
+- ground_atk — 公式マスタの装備可能種別(`api_mst_equip_ship` があればそれ、無ければ `api_mst_stype`)で
+  上陸用舟艇(24)・特型内火艇(46)を積めるかを判定する。種別単位の判定なので、特定の装備だけ可・
+  補強増設のみ可などは区別できない(既存値とは 864形態中855形態で一致)。
+  新形態が装備できると、同じ系統の手前の形態が「改造後に解禁(4〜6)」に変わるため、それも変更に出す。
+  既存形態は Firestore の現在値を正とし、**新形態を足したことで変わる行だけ**を出す(手で直した値は巻き戻さない)。
+  `build-ground-atk.mjs` のルール定義は Firestore より古く、再実行すると手修正を上書きするので注意。
+- 公式マスタに無い bannerId は、同名の未登録形態があれば bannerId の誤りとして変更に出す。
