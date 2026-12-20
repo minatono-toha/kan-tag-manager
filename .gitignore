@@ -38,3 +38,6 @@ eslint-results.txt
 
 # ツイート下書き(ローカル作業用)
 tweet/
+
+# Ver.2.0 改修計画(ローカル作業用)
+docs/ROADMAP-v2.md
