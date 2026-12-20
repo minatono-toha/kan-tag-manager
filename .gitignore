@@ -44,3 +44,6 @@ docs/ROADMAP-v2.md
 
 # スプレッドシート由来の同梱データ(scripts/build-data.mjs が生成)
 src/generated
+
+# Claude Code の指示(ローカル用)
+CLAUDE.md
