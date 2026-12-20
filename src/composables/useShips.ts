@@ -1,7 +1,5 @@
 import { ref, computed, watch } from 'vue'
-import { db } from '@/firebase'
-import { collection } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadMaster } from '@/utils/masterData'
 import type { Ship, ExpandedShip, UserShip } from '@/types/interfaces'
 import {
   saveUserShip,
@@ -34,9 +32,9 @@ export function useShips() {
   const fetchShips = async (force = false) => {
     if (!force && allShips.value.length > 0) return
 
-    const snap = await getDocsCached('shiplist', collection(db, 'shiplist'))
-    const list = snap.docs.map((doc) => {
-      const data = doc.data() as Ship
+    const docs = await loadMaster('shiplist')
+    const list = docs.map((doc) => {
+      const data = doc as Ship
       // spGroupId 未設定の艦は系統ID(orig)を既定値にする(後方互換)。
       return { ...data, spGroupId: data.spGroupId ?? data.orig }
     })
@@ -71,10 +69,9 @@ export function useShips() {
   const fetchFilters = async (force = false) => {
     if (!force && filters.value.length > 0) return
 
-    const snap = await getDocsCached('filter', collection(db, 'filter'))
-    filters.value = snap.docs
-      .map((doc) => {
-        const data = doc.data()
+    const docs = await loadMaster('filter')
+    filters.value = docs
+      .map((data) => {
         return { id: Number(data.filterId), label: data.filtertype_jp }
       })
       .filter((f) => !isNaN(f.id))

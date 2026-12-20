@@ -14,27 +14,18 @@
         ✕
       </button>
     </div>
-    <!-- マスタデータ(Firestore)取得失敗の案内 -->
+    <!-- マスタデータ(同梱データ)読み込み失敗の案内 -->
     <div
       v-if="masterStatusVisible"
       role="alert"
-      class="flex-none flex items-center justify-between gap-2 text-sm px-3 py-2 border-b z-[110]"
-      :class="
-        masterStatus === 'failed'
-          ? 'bg-red-100 text-red-900 border-red-300'
-          : 'bg-amber-100 text-amber-900 border-amber-300'
-      "
+      class="flex-none flex items-center justify-between gap-2 text-sm px-3 py-2 border-b z-[110] bg-red-100 text-red-900 border-red-300"
     >
-      <span v-if="masterStatus === 'failed'">
-        サーバーから表示用のデータを取得できませんでした(アクセス集中による一時的な制限の可能性があります)。
-        登録した札や艦娘のデータはお使いの端末に保存されており、失われていません。時間をおいて再読み込みしてください。
-      </span>
-      <span v-else>
-        最新のデータを取得できなかったため、前回保存したデータで表示しています。時間をおいて再読み込みすると最新になります。
+      <span>
+        表示用のデータを読み込めませんでした。通信状態を確認し、ページを再読み込みしてください。
+        登録した札や艦娘のデータはお使いの端末に保存されており、失われていません。
       </span>
       <button
-        class="flex-none px-2 py-0.5 rounded border hover:bg-white/50"
-        :class="masterStatus === 'failed' ? 'border-red-400' : 'border-amber-400'"
+        class="flex-none px-2 py-0.5 rounded border border-red-400 hover:bg-white/50"
         aria-label="この案内を閉じる"
         @click="dismissMasterStatus"
       >
@@ -388,7 +379,6 @@ export default defineComponent({
 
     // マスタデータ取得失敗の案内
     const {
-      status: masterStatus,
       visible: masterStatusVisible,
       dismiss: dismissMasterStatus,
     } = useMasterDataStatus()
@@ -709,7 +699,6 @@ export default defineComponent({
       onScroll,
       showMobileNotice,
       dismissMobileNotice,
-      masterStatus,
       masterStatusVisible,
       dismissMasterStatus,
       sortedShipsFromAttackTable,

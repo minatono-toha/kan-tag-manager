@@ -41,3 +41,6 @@ tweet/
 
 # Ver.2.0 改修計画(ローカル作業用)
 docs/ROADMAP-v2.md
+
+# スプレッドシート由来の同梱データ(scripts/build-data.mjs が生成)
+src/generated

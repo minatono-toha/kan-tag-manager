@@ -2,9 +2,7 @@ import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import type { ExpandedShip, TagManagement } from '@/types/interfaces'
-import { db } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadEventMaster } from '@/utils/masterData'
 import {
   saveTagManagement,
   getAllTagManagementForEvent
@@ -34,11 +32,9 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
       loading.value = true
 
       // 1. Fetch tags
-      const tagsQ = query(collection(db, 'tags'), where('eventId', '==', eventId))
-      const tagsSnap = await getDocsCached(`tags:${eventId}`, tagsQ)
+      const tagDocs = await loadEventMaster('tags', eventId)
       const tMap: Record<number, TagDef> = {}
-      tagsSnap.forEach((doc) => {
-        const data = doc.data()
+      tagDocs.forEach((data) => {
         const id = Number(data.tagId)
         if (!isNaN(id) && id !== 0) {
           tMap[id] = {
@@ -51,14 +47,12 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
       tagMap.value = tMap
 
       // 2. Fetch eventmap (stages)
-      const mapQ = query(collection(db, 'eventmap'), where('eventId', '==', eventId))
-      const mapSnap = await getDocsCached(`eventmap:${eventId}`, mapQ)
+      const mapDocs = await loadEventMaster('eventmap', eventId)
 
       const stages = new Set<string>()
       const sTagMap: Record<string, TagDef[]> = {}
 
-      mapSnap.forEach((doc) => {
-        const data = doc.data()
+      mapDocs.forEach((data) => {
         if (data.stage) {
           stages.add(data.stage)
 

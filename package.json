@@ -8,7 +8,9 @@
     "npm": "11.x"
   },
   "scripts": {
+    "predev": "node scripts/build-data.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/build-data.mjs",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "test:unit": "vitest",
@@ -17,11 +19,12 @@
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
     "deploy": "gh-pages -d dist",
-    "security-check": "npm audit"
+    "security-check": "npm audit",
+    "data:pull": "node scripts/pull-sheet.mjs",
+    "data:build": "node scripts/build-data.mjs"
   },
   "dependencies": {
     "@vueuse/core": "^14.0.0",
-    "firebase": "^13.1.0",
     "flag-icons": "^7.5.0",
     "idb": "^8.0.2",
     "pinia": "^3.0.1",
@@ -40,7 +43,9 @@
     "autoprefixer": "^10.4.21",
     "eslint": "^9.21.0",
     "eslint-plugin-vue": "^10.11.1",
+    "firebase": "^13.1.0",
     "gh-pages": "^6.3.0",
+    "google-auth-library": "^11.4.1",
     "jiti": "^2.4.2",
     "jsdom": "^26.0.0",
     "npm-run-all2": "^7.0.2",

@@ -1,7 +1,5 @@
 import { ref, computed, watch } from 'vue'
-import { db } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadEventMaster } from '@/utils/masterData'
 import type { ShipWithSpAttack, Event, ExpandedShip } from '@/types/interfaces'
 import type { Ref } from 'vue'
 import type { AttackSortMode, SortOrder } from '@/types/ui'
@@ -24,18 +22,14 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
 
   const fetchEventMaps = async () => {
     if (!selectedEventId.value) return
-    const q = query(collection(db, 'eventmap'), where('eventId', '==', selectedEventId.value))
-    const snap = await getDocsCached(`eventmap:${selectedEventId.value}`, q)
-    eventMaps.value = snap.docs.map((doc) => doc.data() as Event)
+    eventMaps.value = (await loadEventMaster('eventmap', selectedEventId.value)) as Event[]
   }
 
   const fetchTags = async () => {
     if (!selectedEventId.value) return
-    const q = query(collection(db, 'tags'), where('eventId', '==', selectedEventId.value))
-    const snap = await getDocsCached(`tags:${selectedEventId.value}`, q)
+    const docs = await loadEventMaster('tags', selectedEventId.value)
     const map: Record<number, { tagName: string; tagColor: string }> = {}
-    snap.forEach((doc) => {
-      const data = doc.data()
+    docs.forEach((data) => {
       if (typeof data.tagId === 'number') {
         map[data.tagId] = {
           tagName: data.tagName,
@@ -50,18 +44,16 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
     if (!selectedEventId.value) return
     loading.value = true
     try {
-      const mainQ = query(collection(db, 'maintable'), where('eventId', '==', selectedEventId.value))
-      const [, , snap] = await Promise.all([
+      const [, , mainDocs] = await Promise.all([
         fetchEventMaps(),
         fetchTags(),
-        getDocsCached(`maintable:${selectedEventId.value}`, mainQ),
+        loadEventMaster('maintable', selectedEventId.value),
       ])
       // 既定は全展開。海域と札の両方が揃ってからでないとグループを列挙できないので、
       // 個々の fetch ではなくここでまとめて設定する。
       expandAllGroups()
       const results: Record<number, Record<string, number>> = {}
-      snap.forEach((doc) => {
-        const data = doc.data()
+      mainDocs.forEach((data) => {
         // maintable も spGroupId 単位で特攻を持つ(未設定なら orig を既定値に=後方互換)。
         const groupId: number = data.spGroupId ?? data.orig
         results[groupId] = {}

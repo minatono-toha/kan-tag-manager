@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import AttackTable from './AttackTable.vue'
 import type { Event } from '@/types/interfaces'
@@ -15,17 +15,10 @@ const eventMaps: Event[] = [
   } as Event,
 ]
 
-vi.mock('@/firebase', () => ({ db: {} }))
-vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(() => ({})),
-  query: vi.fn(() => ({})),
-  where: vi.fn(() => ({})),
-  // eventmap 以外(tags / maintable)は空スナップショットで足りる
-  getDocs: vi.fn((q: { __maps?: boolean }) => Promise.resolve(q?.__maps ? mapsSnapshot() : emptySnapshot())),
+// eventmap 以外(tags / maintable)は空で足りる
+vi.mock('@/utils/masterData', () => ({
+  loadEventMaster: async (name: string) => (name === 'eventmap' ? eventMaps : []),
 }))
-
-const emptySnapshot = () => ({ docs: [], forEach: () => {} })
-const mapsSnapshot = () => ({ docs: eventMaps.map((m) => ({ data: () => m })), forEach: () => {} })
 
 // jsdom には ResizeObserver が無い(AttackTable が列幅の実測に使う)
 class ResizeObserverStub {
@@ -34,16 +27,6 @@ class ResizeObserverStub {
   disconnect() {}
 }
 vi.stubGlobal('ResizeObserver', ResizeObserverStub)
-
-// collection 名で eventmap クエリを識別できるようにする
-const firestore = await import('firebase/firestore')
-
-beforeEach(async () => {
-  vi.mocked(firestore.collection).mockImplementation(
-    ((_db: unknown, name: string) => ({ __maps: name === 'eventmap' })) as never,
-  )
-  vi.mocked(firestore.query).mockImplementation(((c: unknown) => c) as never)
-})
 
 afterEach(() => {
   document.body.innerHTML = ''

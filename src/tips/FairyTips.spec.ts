@@ -3,16 +3,12 @@ import { mount, flushPromises } from '@vue/test-utils'
 import type { FairyComment } from '@/types/interfaces'
 import { ERROR_MESSAGE } from './tipsData'
 
-const getDocs = vi.fn()
-vi.mock('@/firebase', () => ({ db: {} }))
-vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(() => ({})),
-  getDocs: () => getDocs(),
+const loadMaster = vi.fn()
+vi.mock('@/utils/masterData', () => ({
+  loadMaster: () => loadMaster(),
 }))
 
-const snapshotOf = (docs: FairyComment[]) => ({
-  docs: docs.map((d) => ({ id: String(d.fc_id), data: () => d })),
-})
+const commentsOf = (docs: FairyComment[]) => docs
 
 const comment = (over: Partial<FairyComment>): FairyComment => ({
   fc_id: 1, fc_type: 'tips', fc_status: 1, fc_text: 'text', ...over,
@@ -33,7 +29,7 @@ const clickFairy = async (w: Awaited<ReturnType<typeof mountFairy>>) => {
 
 beforeEach(() => {
   vi.resetModules()
-  getDocs.mockReset()
+  loadMaster.mockReset()
   vi.useFakeTimers()
 })
 
@@ -41,23 +37,23 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('妖精さんコメントはFirestoreから取得する', () => {
+describe('妖精さんコメントは同梱データから読み込む', () => {
   it('初回クリックまで読み取りが発生せず、2回目以降はキャッシュを使う', async () => {
-    getDocs.mockResolvedValue(snapshotOf([comment({ fc_id: 1 }), comment({ fc_id: 2 })]))
+    loadMaster.mockResolvedValue(commentsOf([comment({ fc_id: 1 }), comment({ fc_id: 2 })]))
     const w = await mountFairy()
-    expect(getDocs).not.toHaveBeenCalled()
+    expect(loadMaster).not.toHaveBeenCalled()
 
     await clickFairy(w)
-    expect(getDocs).toHaveBeenCalledTimes(1)
+    expect(loadMaster).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(600) // クリックのクールダウンを解除する
     await clickFairy(w)
-    expect(getDocs).toHaveBeenCalledTimes(1)
+    expect(loadMaster).toHaveBeenCalledTimes(1)
   })
 
   it('fc_status=0 のコメントは表示しない', async () => {
-    getDocs.mockResolvedValue(
-      snapshotOf([
+    loadMaster.mockResolvedValue(
+      commentsOf([
         comment({ fc_id: 1, fc_text: '有効1' }),
         comment({ fc_id: 2, fc_text: '有効2' }),
         comment({ fc_id: 3, fc_text: '非表示', fc_status: 0 }),
@@ -70,8 +66,8 @@ describe('妖精さんコメントはFirestoreから取得する', () => {
   })
 
   it('つぶやきモードでは fc_type=tweet のみ表示する', async () => {
-    getDocs.mockResolvedValue(
-      snapshotOf([
+    loadMaster.mockResolvedValue(
+      commentsOf([
         comment({ fc_id: 1, fc_type: 'tips', fc_text: 'ヒント' }),
         comment({ fc_id: 2, fc_type: 'tweet', fc_text: 'つぶやき' }),
       ]),
@@ -85,7 +81,7 @@ describe('妖精さんコメントはFirestoreから取得する', () => {
 
   it('取得に失敗したらエラー用の一言を表示する', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    getDocs.mockRejectedValue(new Error('offline'))
+    loadMaster.mockRejectedValue(new Error('offline'))
     const w = await mountFairy()
 
     await clickFairy(w)

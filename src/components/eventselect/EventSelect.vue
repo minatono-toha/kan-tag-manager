@@ -100,8 +100,6 @@
 
 <script lang="ts">
 import { defineComponent, ref, computed, onMounted, watch, onUnmounted, type PropType } from 'vue'
-// import { db } from '@/firebase'
-// import { collection, getDocs } from 'firebase/firestore'
 import { useEvents } from '@/composables/useEvents'
 import ChangelogDisplay from './ChangelogDisplay.vue'
 import EquipmentAttackModal from '../attack/EquipmentAttackModal.vue'
