@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs, query, orderBy } from 'firebase/firestore'
+import { collection, query, orderBy } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 import type { QA } from '@/types/interfaces'
 
 export function useQASheet() {
@@ -16,7 +17,7 @@ export function useQASheet() {
     try {
       loading.value = true
       const q = query(collection(db, 'qasheet'), orderBy('qa_createDate', 'desc'))
-      const snap = await getDocs(q)
+      const snap = await getDocsCached('qasheet', q)
       qas.value = snap.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),

@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs } from 'firebase/firestore'
+import { collection } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 import type { EventInfo } from '@/types/interfaces'
 
 // Singleton State
@@ -15,7 +16,7 @@ export function useEvents() {
 
     loading.value = true
     try {
-      const snap = await getDocs(collection(db, 'eventinfo'))
+      const snap = await getDocsCached('eventinfo', collection(db, 'eventinfo'))
       events.value = snap.docs.map((doc) => doc.data() as EventInfo)
       loaded.value = true
     } catch (error) {

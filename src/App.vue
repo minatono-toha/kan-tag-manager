@@ -14,6 +14,33 @@
         ✕
       </button>
     </div>
+    <!-- マスタデータ(Firestore)取得失敗の案内 -->
+    <div
+      v-if="masterStatusVisible"
+      role="alert"
+      class="flex-none flex items-center justify-between gap-2 text-sm px-3 py-2 border-b z-[110]"
+      :class="
+        masterStatus === 'failed'
+          ? 'bg-red-100 text-red-900 border-red-300'
+          : 'bg-amber-100 text-amber-900 border-amber-300'
+      "
+    >
+      <span v-if="masterStatus === 'failed'">
+        サーバーから表示用のデータを取得できませんでした(アクセス集中による一時的な制限の可能性があります)。
+        登録した札や艦娘のデータはお使いの端末に保存されており、失われていません。時間をおいて再読み込みしてください。
+      </span>
+      <span v-else>
+        最新のデータを取得できなかったため、前回保存したデータで表示しています。時間をおいて再読み込みすると最新になります。
+      </span>
+      <button
+        class="flex-none px-2 py-0.5 rounded border hover:bg-white/50"
+        :class="masterStatus === 'failed' ? 'border-red-400' : 'border-amber-400'"
+        aria-label="この案内を閉じる"
+        @click="dismissMasterStatus"
+      >
+        ✕
+      </button>
+    </div>
     <!-- 固定ヘッダーエリア -->
     <div class="flex-none bg-white z-[100] shadow-md border-b">
       <!-- Dataset Control Bar (Top) -->
@@ -270,6 +297,7 @@ import { useTheme } from '@/composables/useTheme'
 import { useShips } from '@/composables/useShips'
 import { hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
 import { useTagManagement } from '@/composables/useTagManagement'
+import { useMasterDataStatus } from '@/composables/useMasterDataStatus'
 import { HEADER_SLOT_IDS, headerSlotSelector } from '@/constants/tableHeaderSlots'
 import { tagManageTableWidth } from '@/constants/tagManageColumns'
 import { shipListTableWidth, SHOW_LIBRARY_ID } from '@/constants/shipListColumns'
@@ -357,6 +385,13 @@ export default defineComponent({
       mobileNoticeDismissed.value = true
       sessionStorage.setItem('mobile-notice-dismissed', '1')
     }
+
+    // マスタデータ取得失敗の案内
+    const {
+      status: masterStatus,
+      visible: masterStatusVisible,
+      dismiss: dismissMasterStatus,
+    } = useMasterDataStatus()
 
     // Initialize tag management with expandedShips
     const { tagManagementData, stageOptions, stageTagMap, tagMap, updateTagManagement } = useTagManagement(selectedEventId, expandedShips)
@@ -632,8 +667,18 @@ export default defineComponent({
     }
 
     onMounted(async () => {
-      await fetchShips()
-      await fetchFilters()
+      // マスタの取得に失敗しても、端末に保存した札・艦娘データの読み込みは必ず行う。
+      // 失敗は画面上部の案内(useMasterDataStatus)で知らせる。
+      try {
+        await fetchShips()
+      } catch (error) {
+        console.error('Failed to fetch ships:', error)
+      }
+      try {
+        await fetchFilters()
+      } catch (error) {
+        console.error('Failed to fetch filters:', error)
+      }
       await loadUserShips()
 
       // Add resize event listener for zoom changes
@@ -664,6 +709,9 @@ export default defineComponent({
       onScroll,
       showMobileNotice,
       dismissMobileNotice,
+      masterStatus,
+      masterStatusVisible,
+      dismissMasterStatus,
       sortedShipsFromAttackTable,
       handleSortedShipsUpdate,
       selectedEventId,

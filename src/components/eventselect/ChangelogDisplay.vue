@@ -43,7 +43,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs, query, orderBy } from 'firebase/firestore'
+import { collection, query, orderBy } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 import type { Changelog } from '@/types/interfaces'
 import { formatDate } from '@/utils/date'
 
@@ -58,7 +59,7 @@ const fetchChangelogs = async () => {
   try {
     loading.value = true
     const q = query(collection(db, 'changelogs'), orderBy('c_logId', 'desc'))
-    const snap = await getDocs(q)
+    const snap = await getDocsCached('changelogs', q)
     changelogs.value = snap.docs.map((doc) => doc.data() as Changelog)
   } catch (error) {
     console.error('Failed to fetch changelogs:', error)

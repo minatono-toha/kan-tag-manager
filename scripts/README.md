@@ -295,3 +295,18 @@ node index.js export --collections shiplist
   既存形態は Firestore の現在値を正とし、**新形態を足したことで変わる行だけ**を出す(手で直した値は巻き戻さない)。
   `build-ground-atk.mjs` のルール定義は Firestore より古く、再実行すると手修正を上書きするので注意。
 - 公式マスタに無い bannerId は、同名の未登録形態があれば bannerId の誤りとして変更に出す。
+
+# Firestore を更新したら(全コレクション共通・必須)
+
+サイトは Firestore の読み取り回数を抑えるため、マスタデータを利用者の端末(IndexedDB)にキャッシュしている
+(`src/utils/firestoreCache.ts`)。毎回読むのは更新確認用の1ドキュメント **`meta/version`** だけで、
+その `version` フィールドの値が前回と同じなら、端末に保存したデータをそのまま使う。
+
+**Firestore のデータ(shiplist・maintable・eventmap・tags・更新履歴・Q&A・妖精コメント等)を書き換えたら、
+`meta/version` の `version` を必ず別の値に書き換える。** 書き換えないと、既に訪問済みの利用者には古いデータが出続ける。
+値は数値・文字列・Timestamp のどれでもよい(連番か更新日時が分かりやすい)。
+
+- `meta/version` が無い、またはルールで読めない場合はキャッシュを使わず、従来どおり毎回すべて読む(安全側)。
+  そのため Firestore ルールで `meta/version` の読み取りを許可しておくこと。
+- 取得に失敗した(無料枠の上限超過など)ときは、端末に保存済みのデータがあればそれで表示し、画面上部に案内を出す。
+

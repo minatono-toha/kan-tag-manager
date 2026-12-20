@@ -215,7 +215,12 @@ export default defineComponent({
     })
 
     const handleFetchEvents = async () => {
-      await fetchEvents()
+      try {
+        await fetchEvents()
+      } catch {
+        // 失敗は画面上部の案内(useMasterDataStatus)で知らせる
+        return
+      }
       // 最大のeventIdを自動的にセット
       if (events.value.length > 0 && !localSelectedEventId.value) {
         const maxEventId = Math.max(...events.value.map((event) => event.eventId))

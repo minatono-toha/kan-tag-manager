@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs, query, where } from 'firebase/firestore'
+import { collection, query, where } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 import type { ShipWithSpAttack, Event, ExpandedShip } from '@/types/interfaces'
 import type { Ref } from 'vue'
 import type { AttackSortMode, SortOrder } from '@/types/ui'
@@ -24,14 +25,14 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
   const fetchEventMaps = async () => {
     if (!selectedEventId.value) return
     const q = query(collection(db, 'eventmap'), where('eventId', '==', selectedEventId.value))
-    const snap = await getDocs(q)
+    const snap = await getDocsCached(`eventmap:${selectedEventId.value}`, q)
     eventMaps.value = snap.docs.map((doc) => doc.data() as Event)
   }
 
   const fetchTags = async () => {
     if (!selectedEventId.value) return
     const q = query(collection(db, 'tags'), where('eventId', '==', selectedEventId.value))
-    const snap = await getDocs(q)
+    const snap = await getDocsCached(`tags:${selectedEventId.value}`, q)
     const map: Record<number, { tagName: string; tagColor: string }> = {}
     snap.forEach((doc) => {
       const data = doc.data()
@@ -53,7 +54,7 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
       const [, , snap] = await Promise.all([
         fetchEventMaps(),
         fetchTags(),
-        getDocs(mainQ),
+        getDocsCached(`maintable:${selectedEventId.value}`, mainQ),
       ])
       // 既定は全展開。海域と札の両方が揃ってからでないとグループを列挙できないので、
       // 個々の fetch ではなくここでまとめて設定する。
@@ -73,6 +74,9 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
       })
       spAttackCache.value = results
       updateShipsWithSpAttack()
+    } catch (error) {
+      // 取得失敗は画面上部の案内(useMasterDataStatus)で知らせる。ここでは表示を止めない。
+      console.error('Error fetching attack data:', error)
     } finally {
       loading.value = false
     }

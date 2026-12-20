@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs } from 'firebase/firestore'
+import { collection } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 import type { Ship, ExpandedShip, UserShip } from '@/types/interfaces'
 import {
   saveUserShip,
@@ -33,7 +34,7 @@ export function useShips() {
   const fetchShips = async (force = false) => {
     if (!force && allShips.value.length > 0) return
 
-    const snap = await getDocs(collection(db, 'shiplist'))
+    const snap = await getDocsCached('shiplist', collection(db, 'shiplist'))
     const list = snap.docs.map((doc) => {
       const data = doc.data() as Ship
       // spGroupId 未設定の艦は系統ID(orig)を既定値にする(後方互換)。
@@ -70,7 +71,7 @@ export function useShips() {
   const fetchFilters = async (force = false) => {
     if (!force && filters.value.length > 0) return
 
-    const snap = await getDocs(collection(db, 'filter'))
+    const snap = await getDocsCached('filter', collection(db, 'filter'))
     filters.value = snap.docs
       .map((doc) => {
         const data = doc.data()

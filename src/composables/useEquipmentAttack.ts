@@ -1,7 +1,8 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { db } from '@/firebase'
-import { collection, getDocs, query, where } from 'firebase/firestore'
+import { collection, query, where } from 'firebase/firestore'
+import { getDocsCached } from '@/utils/firestoreCache'
 
 // 装備1件。Firestore の eqattack 1ドキュメントに対応する。
 export interface EqItem {
@@ -72,9 +73,9 @@ export function useEquipmentAttack(selectedEventId: Ref<number | null>, active?:
     loading.value = true
     try {
       const [itemSnap, rateSnap, mapSnap] = await Promise.all([
-        getDocs(query(collection(db, 'eqattack'), where('eventId', '==', eventId))),
-        getDocs(query(collection(db, 'eqrate'), where('eventId', '==', eventId))),
-        getDocs(query(collection(db, 'eventmap'), where('eventId', '==', eventId))),
+        getDocsCached(`eqattack:${eventId}`, query(collection(db, 'eqattack'), where('eventId', '==', eventId))),
+        getDocsCached(`eqrate:${eventId}`, query(collection(db, 'eqrate'), where('eventId', '==', eventId))),
+        getDocsCached(`eventmap:${eventId}`, query(collection(db, 'eventmap'), where('eventId', '==', eventId))),
       ])
 
       items.value = itemSnap.docs.map((doc) => {
