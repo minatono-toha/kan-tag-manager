@@ -10,9 +10,13 @@
 | `data/events/event<N>.rules.mjs` | 倍率ルール。**ここだけ直せば表全体が直る** |
 | `data/ship-meta.mjs` | 国籍(形態単位)と特攻グループ分割の定義 |
 | `scripts/pull-sheet.mjs` | シートのマスタを `data/master/` にダンプ(`npm run data:pull`、読み取りのみ) |
-| `scripts/build-maintable.mjs` | 生成器。`out/` に CSV・検証レポートを出す(投入用JSONは v2 では不要) |
+| `scripts/lib/maintable.mjs` | 生成の本体(`generateMaintable`)。ビルド(`scripts/build-data.mjs`)と下の CLI が使う |
+| `scripts/build-maintable.mjs` | 確認用の CLI。`out/` に CSV・検証レポートを出す |
 
 `out/` と `data/master/` は生成物なので git 管理外。
+
+**ルール定義があるイベントの特攻表は、ビルド時に自動で生成する。** シートの `maintable` タブの該当イベント行は使わない
+(ルール定義が無い過去イベントだけ、シートの値を使う)。生成で警告が出たらビルドが止まり、公開中のサイトはそのまま残る。
 
 対地装備(`shiplist.ground_atk`)の生成については後段の「対地装備の生成」を参照。
 
@@ -30,7 +34,7 @@
 ```sh
 npm run data:pull                      # マスタを最新化(環境変数は「サイトへのデータの流れ(Ver.2.0)」を参照)
 # data/events/event3.rules.mjs の数値を直す
-node scripts/build-maintable.mjs 3
+node scripts/build-maintable.mjs 3     # 手元で生成結果とレポートを確認する
 ```
 
 `out/report.md` の**警告が0件**であることを必ず確認する。警告が出るのは主に次の場合。
@@ -39,18 +43,17 @@ node scripts/build-maintable.mjs 3
 - グループ内に艦種の違う形態が混在し、倍率が割れる(→ `ship-meta.mjs` の `SP_GROUP_SPLITS` で分割)
 - 外国艦の国籍が推定できない
 
-シートへの反映は、`out/maintable_event3.csv` の値をシートの `maintable` タブの該当イベント行に貼る
-(`orig` 列、特攻グループ分割があるものは `spGroupId` も合わせて、自然キーで行を突き合わせること)。
-そのあとシートの「サイト」→「サイトに反映」を実行し、Actions の実行結果(Summary)で、
-検証が通ること・変更点の一覧が意図したとおりであることを確認する。
+サイトへの反映は、ルール定義の変更をコミットして main に push するだけ(シートへの貼り付けは不要)。
+Actions の実行結果(Summary)で、検証が通ること・変更点の一覧が意図したとおりであることを確認する。
+(差し替えまでは v2 に push して、検証とビルドが通ることだけを確認する)
 
 ## 後段作戦を追加するとき
 
 1. `eventmap` に後段のボス地点を追加する(mapId は既存の続き番号)。
 2. `npm run data:pull` を実行して eventmap を取り込む。
 3. ルール定義に stage を追加する。`nodes[].mapIds` は eventmap の mapId と一致させる。
-4. `build-maintable.mjs` を実行。前段の列も同じ値で再生成されるので、表全体をそのまま貼り替えればよい。
-5. 上記のとおり、シートに貼り付け → 「サイトに反映」。
+4. `build-maintable.mjs` を実行して、生成結果とレポートを確認する。
+5. シートの eventmap を直したら「サイト」→「サイトに反映」、ルール定義はコミットして push する(どちらも特攻表はビルド時に生成される)。
 
 ## 検算について
 

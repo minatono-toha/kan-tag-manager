@@ -1,4 +1,4 @@
-// 公開中のデータと、今回の data/master の差分を Markdown で出す(GitHub Actions の実行結果の画面に表示する)。
+// 公開中のデータと、今回公開するデータの差分を Markdown で出す(GitHub Actions の実行結果の画面に表示する)。
 //   node scripts/data-diff.mjs --previous <前回のスナップショットのURL> --snapshot dist/data-snapshot.json
 // --snapshot: 今回のデータを1ファイルにまとめて書き出す(次回の比較用に、サイトと一緒に公開する)。
 // 差分は $GITHUB_STEP_SUMMARY があればそこへ、無ければ標準出力へ書く。
@@ -13,9 +13,8 @@ import { keyPart } from './lib/validate.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { values: args } = parseArgs({ options: { previous: { type: 'string' }, snapshot: { type: 'string' } } })
 
-const current = Object.fromEntries(
-  Object.keys(COLLECTIONS).map((n) => [n, JSON.parse(readFileSync(join(ROOT, 'data', 'master', `${n}.json`), 'utf8'))]),
-)
+// 公開するデータ全体(scripts/build-data.mjs が書き出す。ルール定義から生成した特攻表を含む)
+const current = JSON.parse(readFileSync(join(ROOT, 'src', 'generated', 'snapshot.json'), 'utf8'))
 
 let previous = null
 if (args.previous) {
