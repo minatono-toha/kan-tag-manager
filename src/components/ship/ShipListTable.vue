@@ -327,6 +327,7 @@ import { isVariantDisabled } from '@/components/attack/SPAttackException'
 import { hasSpGroupSplit, getSpGroupSplitSiblings, SP_GROUP_SPLIT_NOTE } from '@/utils/shipSort'
 import { useTooltip } from '@/composables/useTooltip'
 import { nationalityFlagSrc } from '@/constants/nationalityFlags'
+import { GROUND_ATK_LABELS, groundAtkLabel } from '@/constants/groundAtk'
 
 const props = withDefaults(defineProps<{
   ships: ExpandedShip[]
@@ -479,18 +480,7 @@ const columnCount = computed(() => {
 
 // 対地装備(shiplist.ground_atk)の表示。装備可否は改装段階ごとに変わるため、
 // 行の艦ではなく現在選択している形態(getDisplayShip)の値を見る。
-// 4〜6 は「今の形態では不可だが、改装を進めれば装備できる」。
-// この文言は絞り込みの選択肢にもそのまま使う(表示と絞り込みで判定を二重管理しない)。
-const GROUND_ATK_LABELS = [
-  '-',
-  '大発系のみ',
-  '内火艇のみ',
-  '大発系・内火艇OK',
-  '(改造後)大発系のみ',
-  '(改造後)内火艇のみ',
-  '(改造後)大発系・内火艇OK',
-]
-const groundAtkLabel = (ship: Ship): string => GROUND_ATK_LABELS[ship.ground_atk ?? 0] ?? '-'
+// 文言(GROUND_ATK_LABELS)は絞り込みの選択肢にもそのまま使う(表示と絞り込みで判定を二重管理しない)。
 
 const getDisplayShip = (ship: ExpandedShip): Ship => {
   const key = `${ship.orig}_${ship.shipIndex}`

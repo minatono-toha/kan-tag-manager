@@ -25,6 +25,11 @@ export interface Ship {
   // 4/5/6 = 上記の「(改造後)」版                      … 今は不可だが改装を進めれば装備できる
   ground_atk?: number
   wiki_url?: string
+  // 実装日(形態単位)。JST 00:00 の Firestore Timestamp。
+  addedAt?: unknown
+  // 実装日と実装の契機の1行要約(例: "2026/12/18 クリスマスメンテで改装実装")
+  addSummaryJP?: string
+  addSummaryEN?: string
   read_kana?: string
   read_kata?: string
   read_romaji1?: string

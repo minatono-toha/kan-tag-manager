@@ -46,59 +46,66 @@
           @mouseenter="handleShipItemMouseEnter($event, ship)"
           @mouseleave="hideTooltip"
         >
-          <a
-            v-if="safeWikiUrl(ship.wiki_url)"
-            :href="safeWikiUrl(ship.wiki_url)"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="ship-banner-link"
-            @click="handleBannerClick($event, ship)"
-          >
-            <div class="ship-banner">
+          <div class="ship-item-main">
+            <a
+              v-if="safeWikiUrl(ship.wiki_url)"
+              :href="safeWikiUrl(ship.wiki_url)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ship-banner-link"
+              @click="handleBannerClick($event, ship)"
+            >
+              <div class="ship-banner">
+                <ShipCard
+                  :ship="ship"
+                  :showBanner="true"
+                  @select="() => {}"
+                  @openCard="handleCardOpen"
+                />
+              </div>
+            </a>
+            <div v-else class="ship-banner">
               <ShipCard
                 :ship="ship"
                 :showBanner="true"
                 @select="() => {}"
-                @openCard="handleCardOpen"
+                @openCard="openCardModal"
               />
             </div>
-          </a>
-          <div v-else class="ship-banner">
-            <ShipCard
-              :ship="ship"
-              :showBanner="true"
-              @select="() => {}"
-              @openCard="openCardModal"
-            />
+            <div class="ship-info">
+              <p>
+                <strong>艦名:</strong>
+                <a
+                  v-if="safeWikiUrl(ship.wiki_url)"
+                  :href="safeWikiUrl(ship.wiki_url)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="wiki-link"
+                >
+                  {{ ship.name }}
+                </a>
+                <span v-else>{{ ship.name }}</span>
+              </p>
+              <p><strong>艦型・艦番:</strong> {{ ship.class }} {{ ship.shipType }}</p>
+              <p class="flex items-center gap-1">
+                <strong>国籍:</strong>
+                <img
+                  v-if="nationalityFlagSrc(ship.nationality)"
+                  :src="nationalityFlagSrc(ship.nationality)"
+                  :alt="ship.nationality"
+                  class="w-4 h-3 flex-none border border-gray-300"
+                />
+                {{ nationalityName(ship.nationality) }}
+              </p>
+              <p><strong>速力:</strong> {{ ship.speed }}</p>
+              <p><strong>改造段階:</strong> {{ ship.updateLevel ?? '未設定' }}</p>
+              <p><strong>対地:</strong> {{ groundAtkLabel(ship) }}</p>
+            </div>
           </div>
-          <div class="ship-info">
-            <p>
-              <strong>艦名:</strong>
-              <a
-                v-if="safeWikiUrl(ship.wiki_url)"
-                :href="safeWikiUrl(ship.wiki_url)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="wiki-link"
-              >
-                {{ ship.name }}
-              </a>
-              <span v-else>{{ ship.name }}</span>
-            </p>
-            <p><strong>艦型・艦番:</strong> {{ ship.class }} {{ ship.shipType }}</p>
-            <p class="flex items-center gap-1">
-              <strong>国籍:</strong>
-              <img
-                v-if="nationalityFlagSrc(ship.nationality)"
-                :src="nationalityFlagSrc(ship.nationality)"
-                :alt="ship.nationality"
-                class="w-4 h-3 flex-none border border-gray-300"
-              />
-              {{ nationalityName(ship.nationality) }}
-            </p>
-            <p><strong>速力:</strong> {{ ship.speed }}</p>
-            <p><strong>改造段階:</strong> {{ ship.updateLevel ?? '未設定' }}</p>
-          </div>
+          <!-- 実装日は参考情報のため、バナーの左端に揃えて控えめな色で表示する -->
+          <p class="ship-added-at text-xs text-gray-500">
+            実装日: {{ ship.addSummaryJP || '未設定' }}
+          </p>
         </li>
       </ul>
 
@@ -152,6 +159,7 @@ import { useTooltip } from '@/composables/useTooltip'
 import { SP_GROUP_SPLIT_NOTE } from '@/utils/shipSort'
 import { nationalityFlagSrc } from '@/constants/nationalityFlags'
 import { nationalityName } from '@/constants/nationalityNames'
+import { groundAtkLabel } from '@/constants/groundAtk'
 
 const props = withDefaults(defineProps<{
   ships: Ship[]
@@ -378,9 +386,8 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 
 .ship-item {
   display: flex;
-  flex-direction: row;
-  gap: 15px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px;
   border: 2px solid var(--border-color);
   border-radius: 8px;
@@ -399,6 +406,22 @@ onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* バナー+情報の行。バナーは情報欄の高さに対して中央揃え */
+.ship-item-main {
+  display: flex;
+  flex-direction: row;
+  gap: 15px;
+  align-items: center;
+}
+
+/* 下段に置き、バナーと同じ左端から始める。
+   width:0 + min-width:100% でカード幅の計算に加わらず、上段の幅に合わせて折り返す */
+.ship-added-at {
+  width: 0;
+  min-width: 100%;
+  text-align: left;
 }
 
 .ship-banner-link {
