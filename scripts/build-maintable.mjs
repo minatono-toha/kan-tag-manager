@@ -1,5 +1,5 @@
-// ルール定義から maintable の全セルを生成し、CSV / Firestore投入用JSON / 検証レポートを出力する。
-//   node scripts/fetch-master.mjs      # 先にマスタを取得
+// ルール定義から maintable の全セルを生成し、CSV / 検証レポートを出力する。
+//   npm run data:pull                  # 先にマスタを取得(シートから)
 //   node scripts/build-maintable.mjs 3 # eventId
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

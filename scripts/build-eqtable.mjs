@@ -1,5 +1,5 @@
-// ルール定義から装備特攻の全行を生成し、CSV / Firestore投入用JSON / 検証レポートを出力する。
-//   node scripts/fetch-master.mjs        # eventmap を取得
+// ルール定義から装備特攻の全行を生成し、CSV / 検証レポートを出力する。
+//   npm run data:pull                    # eventmap を取得(シートから)
 //   node scripts/fetch-slotitem.mjs      # 装備マスタを取得
 //   node scripts/build-eqtable.mjs 3     # eventId
 //

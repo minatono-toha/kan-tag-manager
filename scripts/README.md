@@ -9,8 +9,8 @@
 |---|---|
 | `data/events/event<N>.rules.mjs` | 倍率ルール。**ここだけ直せば表全体が直る** |
 | `data/ship-meta.mjs` | 国籍(形態単位)と特攻グループ分割の定義 |
-| `scripts/fetch-master.mjs` | Firestore のマスタを `data/master/` にダンプ(読み取りのみ) |
-| `scripts/build-maintable.mjs` | 生成器。`out/` に CSV・投入用JSON・検証レポートを出す |
+| `scripts/pull-sheet.mjs` | シートのマスタを `data/master/` にダンプ(`npm run data:pull`、読み取りのみ) |
+| `scripts/build-maintable.mjs` | 生成器。`out/` に CSV・検証レポートを出す(投入用JSONは v2 では不要) |
 
 `out/` と `data/master/` は生成物なので git 管理外。
 
@@ -28,7 +28,7 @@
 ## 倍率を修正するとき
 
 ```sh
-node scripts/fetch-master.mjs          # マスタを最新化
+npm run data:pull                      # マスタを最新化(環境変数は「サイトへのデータの流れ(Ver.2.0)」を参照)
 # data/events/event3.rules.mjs の数値を直す
 node scripts/build-maintable.mjs 3
 ```
@@ -39,23 +39,18 @@ node scripts/build-maintable.mjs 3
 - グループ内に艦種の違う形態が混在し、倍率が割れる(→ `ship-meta.mjs` の `SP_GROUP_SPLITS` で分割)
 - 外国艦の国籍が推定できない
 
-Firestore への反映は `D:\src\firebase-maintenance` 経由。**既存行の更新なので、必ず sync してから貼る**
-(シートの行に Firestore のドキュメントIDが入っていないと、更新ではなく新規作成になり重複する)。
-
-```sh
-cd D:\src\firebase-maintenance
-node index.js sync   --collections maintable   # Firestore → シート(ID付きの現在値)
-# シートの該当イベント行に out/maintable_event3.csv の値を貼る(orig 列で突き合わせること)
-node index.js export --collections maintable   # シート → Firestore
-```
+シートへの反映は、`out/maintable_event3.csv` の値をシートの `maintable` タブの該当イベント行に貼る
+(`orig` 列、特攻グループ分割があるものは `spGroupId` も合わせて、自然キーで行を突き合わせること)。
+そのあとシートの「サイト」→「サイトに反映」を実行し、Actions の実行結果(Summary)で、
+検証が通ること・変更点の一覧が意図したとおりであることを確認する。
 
 ## 後段作戦を追加するとき
 
 1. `eventmap` に後段のボス地点を追加する(mapId は既存の続き番号)。
-2. `fetch-master.mjs` を実行して eventmap を取り込む。
+2. `npm run data:pull` を実行して eventmap を取り込む。
 3. ルール定義に stage を追加する。`nodes[].mapIds` は eventmap の mapId と一致させる。
 4. `build-maintable.mjs` を実行。前段の列も同じ値で再生成されるので、表全体をそのまま貼り替えればよい。
-5. 上記の sync → 貼り付け → export。
+5. 上記のとおり、シートに貼り付け → 「サイトに反映」。
 
 ## 検算について
 
@@ -91,10 +86,10 @@ node index.js export --collections maintable   # シート → Firestore
 | ファイル | 役割 |
 |---|---|
 | `data/ground-atk.rules.mjs` | 出典の表の転記。**ここだけ直せば全形態の値が直る** |
-| `scripts/build-ground-atk.mjs` | 生成器。`out/` に CSV・投入用JSON・レポートを出す |
+| `scripts/build-ground-atk.mjs` | 生成器。`out/` に CSV・レポートを出す(投入用JSONは v2 では不要) |
 
 ```sh
-node scripts/fetch-master.mjs      # マスタを最新化
+npm run data:pull                  # マスタを最新化
 node scripts/build-ground-atk.mjs
 ```
 
@@ -127,20 +122,15 @@ node scripts/build-ground-atk.mjs
 分岐改装で解禁されるものが食い違う場合(「大発だけ解禁する改装」と「内火艇だけ解禁する別の改装」に
 分かれ、両立する形態が無い)は OR で束ねると誤読されるため、レポートに警告として出す。
 
-## Firestore への反映
+## シートへの反映
 
-既存行への列追加なので、**必ず sync してから貼る**(docId が無いと新規作成になり重複する)。
-
-```sh
-cd D:\src\firebase-maintenance
-node index.js sync   --collections shiplist   # Firestore → シート(docId付きの現在値)
-# シートに ground_atk 列を作り、out/shiplist_ground_atk.csv の値を docId で突き合わせて貼る
-node index.js export --collections shiplist   # シート → Firestore
-```
+既存行への列追加なので、`shiplist` タブの `ground_atk` 列に、`out/shiplist_ground_atk.csv` の値を
+`bannerId` で突き合わせて貼る。そのあと「サイト」→「サイトに反映」を実行し、
+Actions の Summary で検証が通ること・変更点の一覧が意図したとおりであることを確認する。
 
 ## 新しい艦・改装が実装されたとき
 
-shiplist に形態が増えたら `fetch-master.mjs` → `build-ground-atk.mjs` を回す。
+shiplist に形態が増えたら `npm run data:pull` → `build-ground-atk.mjs` を回す。
 出典に載っているのに shiplist に無い艦名は「【艦名未解決】」として警告に出るので、
 先に shiplist 側へ形態を追加すること。
 
@@ -191,15 +181,15 @@ A/B/C 組は `count=1` の行しか無いので、何個積んでも1回しか�
 |---|---|
 | `data/events/event<N>.equipment.mjs` | 倍率と所属グループ。**ここだけ直せば両テーブルが直る** |
 | `scripts/fetch-slotitem.mjs` | 装備マスタ(艦これの `api_start2`)を `data/master/` にダンプ |
-| `scripts/build-eqtable.mjs` | 生成器。`out/` に CSV・投入用JSON・レポートを出す |
+| `scripts/build-eqtable.mjs` | 生成器。`out/` に CSV・レポートを出す(投入用JSONは v2 では不要) |
 
 ```sh
-node scripts/fetch-master.mjs      # eventmap を最新化
+npm run data:pull                  # eventmap を最新化
 node scripts/fetch-slotitem.mjs    # 装備マスタを最新化
 node scripts/build-eqtable.mjs 3   # eventId
 ```
 
-`out/eq_report.md` の警告を必ず確認する。Firestore への反映は maintable と同じ手順。
+`out/eq_report.md` の警告を必ず確認する。シートへの反映は maintable と同じ手順(`eqattack` は `eventId`・`eqId`、`eqrate` は `eventId`・`grp`・`slot`・`count` で行を突き合わせる。キーの定義は `scripts/lib/collections.mjs`)。
 
 ## 装備の一意キーと種別
 
@@ -240,16 +230,16 @@ node scripts/build-eqtable.mjs 3   # eventId
   個別マス値が既に総倍率なのかが読み取れない。現状は後者を採用し、`unresolvedMapWide` に
   数値を残したうえでレポートに注意書きを出している。前者なら E-5-2(J2) の B2 は 1.07×1.1148 になる。
 
-## Firestore の項目名
+## シートの項目名
 
 ステータスの項目名は英語表記で持つ。生成器の出力もこれに合わせてある。
 
-| 出典・公式マスタ | Firestore / CSV |
+| 出典・公式マスタ | シート / CSV |
 |---|---|
 | 対空 / 雷装 / 爆装 | `AA` / `Torpedo` / `Bombing` |
 | 対潜 / 索敵 / 半径 | `ASW` / `LoS` / `CombatRadius` |
 
-`fetch-master.mjs` は `eqattack` / `eqrate` も取得するので、投入後に実行すれば
+`npm run data:pull` は `eqattack` / `eqrate` も取得するので、貼り付け後に実行すれば
 `out/` の生成結果と突き合わせて差分を確認できる。
 
 ---
@@ -262,23 +252,19 @@ node scripts/build-eqtable.mjs 3   # eventId
 
 ```sh
 out\pull-kc-web.bat /nopause /quiet   # kc-web を最新化(START2.json とバナー画像を public\ へ)
-node scripts/fetch-master.mjs           # shiplist を最新化
+npm run data:pull                       # shiplist を最新化
 node scripts/build-new-ships.mjs        # --check を付けると更新対象があるとき終了コード 1
 ```
 
 | 出力 | 内容 | シートへの反映 |
 |---|---|---|
-| `out/shiplist_new.csv` | 新規形態の全項目(列名 = Firestore のフィールド名、列順 = シートと同じ) | `id` を空のまま**シート末尾に追記** |
+| `out/shiplist_new.csv` | 新規形態の全項目(列名 = シートの項目名、列順 = シートと同じ) | `id` 列は空のまま**シート末尾に追記**(v2 では `id` は使わない) |
 | `out/shiplist_new.tsv` | 同じ内容のタブ区切り・ヘッダーなし | 中身を全部コピーして、シート末尾の空行の A 列に貼る |
-| `out/shiplist_changes.csv` | 既存ドキュメントの変更(bannerId の誤り、ground_atk の波及。id・項目・新旧の値) | `id` の行を探して該当セルを書き換える |
+| `out/shiplist_changes.csv` | 既存ドキュメントの変更(bannerId の誤り、ground_atk の波及。id・項目・新旧の値) | `bannerId` で行を探して該当セルを書き換える(`bannerId` 自体を直す変更は旧の値で探す) |
 | `out/new_ships_report.md` | 推定の根拠・警告・参考情報 | 警告が0件であることを確認する |
 
-```sh
-cd D:\src\firebase-maintenance
-node index.js sync   --collections shiplist
-# 上の2つの CSV を反映
-node index.js export --collections shiplist
-```
+上の2つの CSV をシートに反映したら、「サイト」→「サイトに反映」を実行し、
+Actions の Summary で検証が通ること・変更点の一覧が意図したとおりであることを確認する。
 
 ## 値の決め方
 
@@ -292,21 +278,73 @@ node index.js export --collections shiplist
   上陸用舟艇(24)・特型内火艇(46)を積めるかを判定する。種別単位の判定なので、特定の装備だけ可・
   補強増設のみ可などは区別できない(既存値とは 864形態中855形態で一致)。
   新形態が装備できると、同じ系統の手前の形態が「改造後に解禁(4〜6)」に変わるため、それも変更に出す。
-  既存形態は Firestore の現在値を正とし、**新形態を足したことで変わる行だけ**を出す(手で直した値は巻き戻さない)。
-  `build-ground-atk.mjs` のルール定義は Firestore より古く、再実行すると手修正を上書きするので注意。
+  既存形態はシートの現在値を正とし、**新形態を足したことで変わる行だけ**を出す(手で直した値は巻き戻さない)。
+  `build-ground-atk.mjs` のルール定義はシートより古く、再実行すると手修正を上書きするので注意。
 - 公式マスタに無い bannerId は、同名の未登録形態があれば bannerId の誤りとして変更に出す。
 
-# Firestore を更新したら(全コレクション共通・必須)
+# サイトへのデータの流れ(Ver.2.0)
 
-サイトは Firestore の読み取り回数を抑えるため、マスタデータを利用者の端末(IndexedDB)にキャッシュしている
-(`src/utils/firestoreCache.ts`)。毎回読むのは更新確認用の1ドキュメント **`meta/version`** だけで、
-その `version` フィールドの値が前回と同じなら、端末に保存したデータをそのまま使う。
+Ver.2.0 では、サイトは Firestore を使わない。マスタデータはスプレッドシートから JSON にして、サイトに同梱する。
 
-**Firestore のデータ(shiplist・maintable・eventmap・tags・更新履歴・Q&A・妖精コメント等)を書き換えたら、
-`meta/version` の `version` を必ず別の値に書き換える。** 書き換えないと、既に訪問済みの利用者には古いデータが出続ける。
-値は数値・文字列・Timestamp のどれでもよい(連番か更新日時が分かりやすい)。
+```
+スプレッドシート ─(npm run data:pull)→ data/master/*.json ─(npm run data:build)→ src/generated/data/ → ビルドに同梱
+```
 
-- `meta/version` が無い、またはルールで読めない場合はキャッシュを使わず、従来どおり毎回すべて読む(安全側)。
-  そのため Firestore ルールで `meta/version` の読み取りを許可しておくこと。
-- 取得に失敗した(無料枠の上限超過など)ときは、端末に保存済みのデータがあればそれで表示し、画面上部に案内を出す。
+| ファイル | 役割 |
+|---|---|
+| `scripts/pull-sheet.mjs` | シートを読み、`data/master/<コレクション>.json` に書き出す(読み取りのみ)。出力の形は `fetch-master.mjs` と同じ |
+| `scripts/build-data.mjs` | 自然キーの検証(空欄・重複があれば中止)をして、`src/generated/data/` に書き出す。`npm run dev` / `build` の前に自動で実行される |
+| `scripts/lib/collections.mjs` | 対象のコレクションと自然キーの定義 |
+| `scripts/check-parity.mjs` | 移行期間用。シート由来の JSON と Firestore の内容の突き合わせ |
 
+```sh
+# 手元での準備(推奨: 専用アカウントで ADC にログインする。この場合は SPREADSHEET_ID だけでよい)
+gcloud auth application-default login --scopes=https://www.googleapis.com/auth/spreadsheets.readonly,https://www.googleapis.com/auth/cloud-platform
+$env:SPREADSHEET_ID="<シートのID>"
+# 代替: 読み取り専用のサービスアカウントの鍵を使う場合は、ログインの代わりに次を設定する
+# $env:GOOGLE_APPLICATION_CREDENTIALS="<サービスアカウントの鍵のパス>"
+npm run data:pull
+npm run dev
+```
+
+- シートの形式(1行目=項目名、2行目=型、`id` 列=ドキュメントID)と型変換の規則は firebase-maintenance と同じ。
+  違いは、数値を書式なしの生の値で読む点(表示桁数で丸められない)と、日時を ISO 形式の文字列で出す点。
+- `data/master/` と `src/generated/` は生成物なので git 管理外。
+- **1.0(main ブランチ)は差し替えまで Firestore を使い続けるが、そのデータは差し替えまで更新しない(凍結)。** シートの修正は v2 にだけ反映される。
+
+## 自動公開(GitHub Actions)
+
+`.github/workflows/deploy.yml` が「シート取得 → 検証 → ビルド → 公開」を行う。
+
+- 公開するのは **main ブランチのときだけ**。v2 など他のブランチでは、検証とビルドまで(本番には出ない)。
+- 検証(自然キーの空欄・重複など)で問題があればビルドが止まり、公開中のサイトはそのまま残る。
+- 実行結果の画面(Summary)に「前回の公開からのデータの変更点」が出る(`scripts/data-diff.mjs`)。
+  比較用に、公開するサイトに `data-snapshot.json` を含める(中身はサイトで公開しているデータと同じ)。
+
+### 初期設定(1回だけ)
+
+1. **サービスアカウントを作る**(Google Cloud コンソール。専用アカウントが所有する Google Cloud プロジェクトで作る。新規プロジェクトの作成を推奨)
+   - 「IAM と管理」→「サービス アカウント」→「作成」。名前は例: `sheet-reader`。**ロールは付けない**。
+   - 作成したアカウントの「鍵」→「鍵を追加」→「JSON」で鍵をダウンロードする。
+   - 同じプロジェクトで Google Sheets API を有効にする。
+2. **スプレッドシートを共有する**: サービスアカウントのメールアドレスに「**閲覧者**」で共有する。
+3. **GitHub に登録する**(リポジトリの Settings → Secrets and variables → Actions → New repository secret)
+   - `GCP_SA_KEY`: ダウンロードした JSON の中身をそのまま貼る。**貼ったら手元のファイルは削除する**。
+   - `SPREADSHEET_ID`: シートの URL の `/d/` と `/edit` の間の文字列。
+4. v2 ブランチへ push するか、Actions 画面で v2 を選んで手動実行し、検証とビルドが通ることを確認する。
+
+### シートからの反映
+
+`scripts/apps-script/publish.gs` をシートの Apps Script に設置すると、シートに「サイト」→「サイトに反映」メニューが出る。
+設置手順はファイル冒頭のコメントのとおり。GitHub のトークンは、このリポジトリの **Actions: Read and write だけ**を持つ
+fine-grained personal access token にする(コードを書き換える権限は付けない)。
+
+メニューは main ブランチの deploy.yml を起動するので、**使えるのは差し替え後から**。
+
+### 差し替え時に行うこと
+
+1. Settings → Pages の Source を「Deploy from a branch(gh-pages)」から「**GitHub Actions**」に切り替え、**すぐに** v2 を main にマージする(= 新しい deploy.yml で公開される)。
+   切り替えてから公開が終わるまでの数分間は、サイトが表示されない可能性がある。利用の少ない時間帯に行う。
+2. 公開後、サイトが表示されること、Actions の Summary に変更点が出ていることを確認する。
+3. 問題が無ければ、Firestore を使うスクリプト(`fetch-master.mjs`・`check-parity.mjs`)、
+   devDependencies の `firebase` を削除する。Firestore のデータは念のためダンプを保管してから削除する。
