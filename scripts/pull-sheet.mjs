@@ -40,6 +40,10 @@ const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/spreadsh
 const client = await auth.getClient().catch((error) =>
   fail(`Google の認証情報が見つかりません: ${error.message}\n手元では gcloud auth application-default login か GOOGLE_APPLICATION_CREDENTIALS を設定してください。`),
 )
+// 権限エラーのときに、どのアカウントで・どのシートを読もうとしたかを示す(どちらも秘密情報ではない範囲で)
+const credentials = await auth.getCredentials().catch(() => ({}))
+const maskedId = `${SPREADSHEET_ID.slice(0, 6)}…${SPREADSHEET_ID.slice(-4)}(${SPREADSHEET_ID.length}文字)`
+const whoami = `使用したサービスアカウント: ${credentials.client_email ?? '(不明)'} / SPREADSHEET_ID: ${maskedId}`
 const API = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}`
 
 // よくある失敗に、原因の見当を添える
@@ -57,7 +61,7 @@ const get = async (url) => {
   } catch (error) {
     const status = error.response?.status
     const message = error.response?.data?.error?.message ?? error.message
-    fail(`シートを読めませんでした(HTTP ${status ?? '-'}): ${message}\n${hint(status, message)}`)
+    fail(`シートを読めませんでした(HTTP ${status ?? '-'}): ${message}\n${hint(status, message)}\n${whoami}`)
   }
 }
 
