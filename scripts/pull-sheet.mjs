@@ -26,17 +26,40 @@ const { values: args } = parseArgs({
 const OUT_DIR = resolve(ROOT, args.out)
 const targets = args.collections ? args.collections.split(',').map((s) => s.trim()) : Object.keys(COLLECTIONS)
 
-const SPREADSHEET_ID = process.env.SPREADSHEET_ID
-if (!SPREADSHEET_ID) {
-  console.error('環境変数 SPREADSHEET_ID がありません')
+// エラーで止める。GitHub Actions では実行結果の画面(Annotations)にも出す(ログはログインしないと見られないため)
+const fail = (message) => {
+  console.error(message)
+  if (process.env.GITHUB_ACTIONS) console.log(`::error title=pull-sheet::${message.replace(/\n/g, '%0A')}`)
   process.exit(1)
 }
 
+const SPREADSHEET_ID = process.env.SPREADSHEET_ID?.trim()
+if (!SPREADSHEET_ID) fail('環境変数 SPREADSHEET_ID がありません(GitHub Secrets の登録を確認してください)')
+
 const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'] })
-const client = await auth.getClient()
+const client = await auth.getClient().catch((error) =>
+  fail(`Google の認証情報が見つかりません: ${error.message}\n手元では gcloud auth application-default login か GOOGLE_APPLICATION_CREDENTIALS を設定してください。`),
+)
 const API = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}`
 
-const get = async (url) => (await client.request({ url })).data
+// よくある失敗に、原因の見当を添える
+const hint = (status, message) => {
+  if (status === 403 && /has not been used|is disabled|SERVICE_DISABLED/i.test(message))
+    return 'サービスアカウントの Google Cloud プロジェクトで Google Sheets API が有効になっていません。'
+  if (status === 403) return 'シートがサービスアカウント(鍵の client_email)に共有されていない可能性があります。'
+  if (status === 404) return 'SPREADSHEET_ID が正しくない可能性があります(URL の /d/ と /edit の間の文字列)。'
+  if (status === 401) return '鍵(GCP_SA_KEY)が正しくないか、無効になっている可能性があります。'
+  return ''
+}
+const get = async (url) => {
+  try {
+    return (await client.request({ url })).data
+  } catch (error) {
+    const status = error.response?.status
+    const message = error.response?.data?.error?.message ?? error.message
+    fail(`シートを読めませんでした(HTTP ${status ?? '-'}): ${message}\n${hint(status, message)}`)
+  }
+}
 
 const meta = await get(`${API}?fields=properties.timeZone,sheets.properties.title`)
 const tz = meta.properties?.timeZone || 'Asia/Tokyo'
@@ -44,8 +67,7 @@ const titles = new Set((meta.sheets ?? []).map((s) => s.properties.title))
 
 const missing = targets.filter((t) => !titles.has(t))
 if (missing.length > 0) {
-  console.error(`シートにタブがありません: ${missing.join(', ')}`)
-  process.exit(1)
+  fail(`シートにタブがありません: ${missing.join(', ')}(タブ名がコレクション名と一致しているか確認してください)`)
 }
 
 // 表示値(string 型の列用)と書式なしの生の値(それ以外の型用)をまとめて取る
