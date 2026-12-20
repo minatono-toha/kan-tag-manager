@@ -33,6 +33,11 @@
 
 本プロジェクトはVue 3とViteを利用しています。ローカルで起動・開発する場合のコマンドは次の通りです。
 
+Node.js 24 系(npm 11 系)が必要です。バージョンは `package.json` の `engines` で一元管理しており、
+デプロイ(GitHub Actions)も同じ値を読みます。合わない環境では `npm install` / `npm ci` がエラーで止まります
+(別バージョンの npm で `package-lock.json` を作ると、デプロイの `npm ci` が失敗するため)。
+Node を上げるときは `engines` の `node` と `npm` を書き換えるだけでよいです。
+
 ### パッケージのインストールと起動
 
 ```sh
