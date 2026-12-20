@@ -268,7 +268,8 @@ node scripts/build-new-ships.mjs        # --check を付けると更新対象が
 
 | 出力 | 内容 | シートへの反映 |
 |---|---|---|
-| `out/shiplist_new.csv` | 新規形態の全項目(列名 = Firestore のフィールド名) | `id` を空のまま**シート末尾に追記** |
+| `out/shiplist_new.csv` | 新規形態の全項目(列名 = Firestore のフィールド名、列順 = シートと同じ) | `id` を空のまま**シート末尾に追記** |
+| `out/shiplist_new.tsv` | 同じ内容のタブ区切り・ヘッダーなし | 中身を全部コピーして、シート末尾の空行の A 列に貼る |
 | `out/shiplist_changes.csv` | 既存ドキュメントの変更(bannerId の誤り、ground_atk の波及。id・項目・新旧の値) | `id` の行を探して該当セルを書き換える |
 | `out/new_ships_report.md` | 推定の根拠・警告・参考情報 | 警告が0件であることを確認する |
 

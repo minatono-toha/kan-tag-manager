@@ -10,7 +10,8 @@
 // ここで漏れなく拾う。--check を付けると、更新対象があるとき終了コード 1 を返す(定期実行用)。
 //
 // 出力(out/):
-//   shiplist_new.csv      新規形態。シート末尾に追記する(id 列は空 = export 時に新規ドキュメント)
+//   shiplist_new.csv      新規形態。列順はシートと同じ(id 列は空 = export 時に新規ドキュメント)
+//   shiplist_new.tsv      同じ内容のタブ区切り・ヘッダーなし。シート末尾の空行にそのまま貼る
 //   shiplist_changes.csv  既存ドキュメントの変更(bannerId の誤り、新形態の追加で波及する ground_atk)
 //   shiplist_new.json     同内容の機械可読版
 //   new_ships_report.md   推定の根拠と要確認事項
@@ -271,11 +272,16 @@ const csvCell = (v) => (v == null ? '' : typeof v === 'string' && /[",\n]/.test(
 const toCsv = (rows) => '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
 
 // 列名は Firestore のフィールド名そのまま(シートのヘッダーと同じ)。id 列が空の行は export で新規作成される。
+// 並び順はシートの列順に合わせる(そのまま貼り付けられるように)。read_romaji1/2 は空で出す。
 const NEW_COLS = [
-  'id', 'name', 'bannerId', 'libraryId', 'orig', 'spGroupId', 'updateLevel', 'filterId', 'shipType',
-  'shipTypeCategory', 'class', 'nationality', 'speed', 'ground_atk', 'wiki_url', 'read_kana', 'read_kata',
+  'id', 'name', 'read_kana', 'read_kata', 'read_romaji1', 'read_romaji2', 'class', 'shipType',
+  'shipTypeCategory', 'speed', 'filterId', 'bannerId', 'orig', 'libraryId', 'updateLevel', 'nationality',
+  'ground_atk', 'spGroupId', 'wiki_url',
 ]
-write('shiplist_new.csv', toCsv([NEW_COLS, ...newRows.map((r) => NEW_COLS.map((c) => r[c]))]))
+const newMatrix = newRows.map((r) => NEW_COLS.map((c) => r[c]))
+write('shiplist_new.csv', toCsv([NEW_COLS, ...newMatrix]))
+// シート貼り付け用。CSV のテキストを貼ると1行が1セルに入るため、タブ区切り・ヘッダーなしで出す。
+write('shiplist_new.tsv', newMatrix.map((r) => r.map((v) => v ?? '').join('\t')).join('\r\n') + '\r\n')
 write(
   'shiplist_changes.csv',
   toCsv([
