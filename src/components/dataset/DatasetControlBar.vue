@@ -223,6 +223,8 @@
 import { ref, computed, onMounted } from 'vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useTheme } from '@/composables/useTheme'
+import { storeToRefs } from 'pinia'
+import { useUiStore } from '@/stores/uiStore'
 import { useDatasetStore } from '@/stores/datasetStore'
 import { useShips } from '@/composables/useShips'
 import { loadEventTagDefs } from '@/composables/useTagManagement'
@@ -236,11 +238,9 @@ import ImportResultModal from './ImportResultModal.vue'
 import AmbiguousShipSelectModal from './AmbiguousShipSelectModal.vue'
 import QASheetModal from '@/components/common/QASheetModal.vue'
 
-const props = withDefaults(defineProps<{
-  selectedEventId?: number
-}>(), {
-  selectedEventId: 0,
-})
+const { selectedEventId: uiSelectedEventId } = storeToRefs(useUiStore())
+// 未選択は 0 として扱う
+const selectedEventId = computed(() => uiSelectedEventId.value || 0)
 
 const { theme } = useTheme()
 const datasetStore = useDatasetStore()
@@ -341,14 +341,14 @@ const triggerImport = async () => {
 const triggerExport = async () => {
   if (isAnyModalOpen.value) return
 
-  if (!props.selectedEventId) {
+  if (!selectedEventId.value) {
     showAlert('通知', 'イベントを選択してください')
     return
   }
 
   loading.value = true
   try {
-    const json = await datasetStore.exportDataset(allShips.value, props.selectedEventId)
+    const json = await datasetStore.exportDataset(allShips.value, selectedEventId.value)
 
     codeText.value = json
   } catch (error) {
@@ -435,9 +435,9 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
       // JSON (Fleet Analysis) Import
       // 取得に失敗しても空の定義のままインポートを続ける(従来どおり)
       let defs: EventTagDefs = { tagMap: {}, stageTagMap: {}, stageOptions: [] }
-      if (props.selectedEventId) {
+      if (selectedEventId.value) {
         try {
-          defs = await loadEventTagDefs(props.selectedEventId)
+          defs = await loadEventTagDefs(selectedEventId.value)
         } catch (error) {
           console.error('Error fetching stage and tag options:', error)
         }
@@ -459,7 +459,7 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
         fileContent: codeText.value,
         newDatasetName: name || '',
         allShips: allShips.value,
-        selectedEventId: props.selectedEventId,
+        selectedEventId: selectedEventId.value,
         tagMap: tMap,
         stageTagMap: sTagMap,
         stageOptions: defs.stageOptions,

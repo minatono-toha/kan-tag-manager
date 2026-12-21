@@ -150,7 +150,10 @@
 
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue'
-import type { Ship, TagManagement } from '@/types/interfaces'
+import { storeToRefs } from 'pinia'
+import type { Ship } from '@/types/interfaces'
+import { useUiStore } from '@/stores/uiStore'
+import { useTagStore } from '@/stores/tagStore'
 import ShipCard from './ShipCard.vue'
 import ModalTagManagement from './ModalTagManagement.vue'
 import { isVariantDisabled } from '@/components/attack/SPAttackException'
@@ -168,12 +171,6 @@ const props = withDefaults(defineProps<{
   selectedShipOrig: number | null
   modalShipIndex: number
   currentVariantId: number | null
-  selectedEventId: number | null
-  tagManagementData: Map<string, TagManagement>
-  stageOptions: string[]
-  stageTagMap: Record<string, { tagId: number; tagName: string; tagColor: string }[]>
-  tagMap: Record<number, { tagId: number; tagName: string; tagColor: string }>
-  updateTagManagement: (data: TagManagement) => Promise<void>
   // 未着任の艦の札を変更したとき、確認のうえ着任(所持数+1)させる。
   arriveShip: () => Promise<void>
   // このロットの系統が別の spGroupId に分割されている(=他行に別の改装段階がある)か。
@@ -190,6 +187,10 @@ const props = withDefaults(defineProps<{
 })
 
 const { theme } = useTheme()
+const { selectedEventId } = storeToRefs(useUiStore())
+const tagStore = useTagStore()
+const { tagManagementData, stageOptions, stageTagMap, tagMap } = storeToRefs(tagStore)
+const { updateTagManagement } = tagStore
 
 const emit = defineEmits(['close', 'select-variant'])
 

@@ -100,22 +100,19 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useUiStore } from '@/stores/uiStore'
 import { useEvents } from '@/composables/useEvents'
 import ChangelogDisplay from './ChangelogDisplay.vue'
 import EquipmentAttackModal from '../attack/EquipmentAttackModal.vue'
 import { toJsDate } from '@/utils/date'
 
-const props = withDefaults(defineProps<{
-  selectedEventId?: number | null
-}>(), {
-  selectedEventId: null,
-})
-
-const emit = defineEmits(['event-selected'])
+const ui = useUiStore()
+const { selectedEventId } = storeToRefs(ui)
 
 const { events, sortedEvents, loading, fetchEvents } = useEvents()
 // const events = ref<EventInfo[]>([])
-const localSelectedEventId = ref<number | null>(props.selectedEventId)
+const localSelectedEventId = ref<number | null>(selectedEventId.value)
 const eqModalVisible = ref(false)
 // const loading = ref(true)
 const currentTime = ref(new Date())
@@ -220,27 +217,27 @@ const handleFetchEvents = async () => {
   if (events.value.length > 0 && !localSelectedEventId.value) {
     const maxEventId = Math.max(...events.value.map((event) => event.eventId))
     localSelectedEventId.value = maxEventId
-    emit('event-selected', maxEventId)
+    ui.selectedEventId = maxEventId
   } else if (events.value.length > 0 && localSelectedEventId.value) {
        // Ensure localSelectedEventId is valid
        if (!events.value.find(e => e.eventId === localSelectedEventId.value)) {
             // If invalid, reset to max
             const maxEventId = Math.max(...events.value.map((event) => event.eventId))
             localSelectedEventId.value = maxEventId
-            emit('event-selected', maxEventId)
+            ui.selectedEventId = maxEventId
        }
   }
 }
 
 const handleEventChange = () => {
   if (localSelectedEventId.value !== null) {
-    emit('event-selected', localSelectedEventId.value)
+    ui.selectedEventId = localSelectedEventId.value
   }
 }
 
 // propsの変更を監視してローカル状態を更新
 watch(
-  () => props.selectedEventId,
+  () => selectedEventId.value,
   (newValue) => {
     localSelectedEventId.value = newValue
   },

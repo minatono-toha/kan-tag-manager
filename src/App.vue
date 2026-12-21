@@ -9,7 +9,7 @@
       <button
         class="flex-none px-2 py-0.5 rounded border border-amber-400 hover:bg-amber-200"
         aria-label="この案内を閉じる"
-        @click="dismissMobileNotice"
+        @click="ui.dismissMobileNotice"
       >
         ✕
       </button>
@@ -35,17 +35,11 @@
     <!-- 固定ヘッダーエリア -->
     <div class="flex-none bg-white z-[100] shadow-md border-b">
       <!-- Dataset Control Bar (Top) -->
-      <DatasetControlBar
-         :selectedEventId="selectedEventId || 0"
-         :all-ships="allShips"
-      />
+      <DatasetControlBar :all-ships="allShips" />
 
       <!-- イベント選択 -->
       <div class="px-1 pt-0.5 pb-0.5">
-        <EventSelect
-          :selectedEventId="selectedEventId"
-          @event-selected="handleEventSelected"
-        />
+        <EventSelect />
       </div>
 
       <!-- タブ and Theme Selector -->
@@ -80,7 +74,7 @@
           <div class="p-1 pb-0">
             <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
               <button
-                @click="handleTagManageShowCommentChange(!tagManageShowComment)"
+                @click="tagManageShowComment = !tagManageShowComment"
                 class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
               >
                 {{ tagManageShowComment ? 'コメント欄非表示' : 'コメント欄表示' }}
@@ -96,7 +90,7 @@
           <div class="p-1 pb-0">
             <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
               <button
-                @click="handleDisplayModeChange(shipListDisplayMode === 'detail' ? 'nameOnly' : 'detail')"
+                @click="shipListDisplayMode = (shipListDisplayMode === 'detail' ? 'nameOnly' : 'detail')"
                 class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
               >
                 {{ shipListDisplayMode === 'detail' ? '艦名のみ' : '詳細表示' }}
@@ -118,13 +112,13 @@
           <div v-if="selectedEventId" class="p-1 pb-0">
             <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
               <button
-                @click="handleToggleSortMode"
+                @click="ui.toggleAttackSortMode"
                 class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
               >
                 {{ attackSortByMode === 'area' ? '札で並べ替え' : '海域で並べ替え' }}
               </button>
               <button
-                @click="handleToggleAllStages"
+                @click="ui.toggleAttackAllExpanded"
                 class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
               >
                 {{ attackIsAllExpanded ? '全格納' : '全展開' }}
@@ -206,8 +200,8 @@
               :all-expanded="attackIsAllExpanded"
               @update-sorted-ships="handleSortedShipsUpdate"
               @loading="handleLoading"
-              @update-sort-mode="handleSortModeUpdate"
-              @update-is-all-expanded="handleIsAllExpandedUpdate"
+              @update-sort-mode="(mode: AttackSortMode) => (attackSortByMode = mode)"
+              @update-is-all-expanded="(expanded: boolean) => (attackIsAllExpanded = expanded)"
             />
             <div v-else class="p-4 text-center text-gray-500">
               イベントを選択してください
@@ -242,12 +236,6 @@
       :isUnowned="isModalShipUnowned"
       :hasSpGroupSplit="modalHasSpGroupSplit"
       :spGroupSiblings="modalSpGroupSiblings"
-      :selectedEventId="selectedEventId"
-      :tagManagementData="tagManagementData"
-      :stageOptions="stageOptions"
-      :stageTagMap="stageTagMap"
-      :tagMap="tagMap"
-      :updateTagManagement="updateTagManagement"
       :arriveShip="arriveModalShip"
       @close="closeModal"
       @select-variant="handleVariantSelectFromModal"
@@ -266,6 +254,7 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from 'pinia'
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { Ship, ExpandedShip } from '@/types/interfaces'
 import type { AttackSortMode } from '@/types/ui'
@@ -284,7 +273,8 @@ import FairyTips from './tips/FairyTips.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useShips } from '@/composables/useShips'
 import { hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
-import { useTagManagement } from '@/composables/useTagManagement'
+import { useUiStore } from '@/stores/uiStore'
+import { useTagStore } from '@/stores/tagStore'
 import { useMasterDataStatus } from '@/composables/useMasterDataStatus'
 import { HEADER_SLOT_IDS, headerSlotSelector } from '@/constants/tableHeaderSlots'
 import { tagManageTableWidth } from '@/constants/tagManageColumns'
@@ -329,36 +319,31 @@ const modalShipIndex = ref<number>(0)
 const scrollRef = ref<HTMLElement | null>(null)
 
 const sortedShipsFromAttackTable = ref<ExpandedShip[]>([])
-const selectedEventId = ref<number | null>(null)
 const loading = ref(false)
-const shipListDisplayMode = ref<'detail' | 'nameOnly'>('nameOnly')
-const showUnownedShips = ref(true)
-const attackSortByMode = ref<AttackSortMode>('area')
-const attackIsAllExpanded = ref<boolean>(false)
+
+// 画面の表示状態と札の割り当ては Pinia のストアが持つ。
+const ui = useUiStore()
+const {
+  selectedEventId,
+  shipListDisplayMode,
+  showUnownedShips,
+  tagManageShowComment,
+  attackSortByMode,
+  attackIsAllExpanded,
+  showMobileNotice,
+} = storeToRefs(ui)
+const tagStore = useTagStore()
+const { tagManagementData, stageOptions, stageTagMap, tagMap } = storeToRefs(tagStore)
+const { updateTagManagement } = tagStore
 
 // Dynamic scaling
 const scaleFactor = ref(1)
-
-// 小画面向けPC推奨バナー(セッション中に一度閉じたら再表示しない)
-const MOBILE_NOTICE_WIDTH = 768
-const windowWidth = ref(window.innerWidth)
-const mobileNoticeDismissed = ref(sessionStorage.getItem('mobile-notice-dismissed') === '1')
-const showMobileNotice = computed(
-  () => windowWidth.value < MOBILE_NOTICE_WIDTH && !mobileNoticeDismissed.value,
-)
-const dismissMobileNotice = () => {
-  mobileNoticeDismissed.value = true
-  sessionStorage.setItem('mobile-notice-dismissed', '1')
-}
 
 // マスタデータ取得失敗の案内
 const {
   visible: masterStatusVisible,
   dismiss: dismissMasterStatus,
 } = useMasterDataStatus()
-
-// Initialize tag management with expandedShips
-const { tagManagementData, stageOptions, stageTagMap, tagMap, updateTagManagement } = useTagManagement(selectedEventId, expandedShips)
 
 // Store filtered ships from tag management table
 const filteredShipsFromTagTable = ref<ExpandedShip[]>([])
@@ -498,16 +483,6 @@ const handleSafeShipFilterChange = (filtered: ExpandedShip[], isActive: boolean,
   }
 }
 
-const handleDisplayModeChange = (mode: 'detail' | 'nameOnly') => {
-  shipListDisplayMode.value = mode
-}
-
-// 制御札管理の表示切替はコメント欄の出し入れのみ(既定は非表示)
-const tagManageShowComment = ref(false)
-const handleTagManageShowCommentChange = (show: boolean) => {
-  tagManageShowComment.value = show
-}
-
 // ヘッダ帯は縦スクロールしないので、横方向だけ本体に追従させる。
 // scrollLeft ではなく transform で動かすので、帯側の内容幅が本体と1pxずれても破綻しない。
 const headBandRef = ref<HTMLElement | null>(null)
@@ -523,27 +498,6 @@ const handleLoading = (isLoading: boolean) => {
 
 const handleSortedShipsUpdate = (updated: ExpandedShip[]) => {
   sortedShipsFromAttackTable.value = updated
-}
-
-const handleEventSelected = (eventId: number) => {
-  selectedEventId.value = eventId
-}
-
-const handleSortModeUpdate = (mode: AttackSortMode) => {
-  attackSortByMode.value = mode
-}
-
-const handleIsAllExpandedUpdate = (expanded: boolean) => {
-  attackIsAllExpanded.value = expanded
-}
-
-// ボタンは App の状態を変えるだけ。AttackTable が props の変化に反応して実際の並べ替え・展開を行う。
-const handleToggleSortMode = () => {
-  attackSortByMode.value = attackSortByMode.value === 'area' ? 'tag' : 'area'
-}
-
-const handleToggleAllStages = () => {
-  attackIsAllExpanded.value = !attackIsAllExpanded.value
 }
 
 const openModal = (orig: number, shipIndex: number) => {
@@ -620,7 +574,7 @@ const handleResize = () => {
   const baseWidth = 1500
   const currentWidth = window.innerWidth
   scaleFactor.value = Math.max(0.7, Math.min(1, currentWidth / baseWidth))
-  windowWidth.value = currentWidth
+  ui.setWindowWidth(currentWidth)
 }
 
 onMounted(async () => {
