@@ -225,7 +225,8 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useDatasetStore } from '@/stores/datasetStore'
 import { useShips } from '@/composables/useShips'
-import { useTagManagement } from '@/composables/useTagManagement'
+import { loadEventTagDefs } from '@/composables/useTagManagement'
+import type { EventTagDefs } from '@/composables/useTagManagement'
 import { useTooltip } from '@/composables/useTooltip'
 import { readFileAsText } from '@/utils/textEncodingDetect'
 import type { AmbiguousShipPrompt } from '@/utils/ambiguousShips'
@@ -243,11 +244,6 @@ const props = withDefaults(defineProps<{
 const { theme } = useTheme()
 const datasetStore = useDatasetStore()
 const { allShips } = useShips()
-const selectedEventIdRef = ref(props.selectedEventId)
-const { tagMap, stageTagMap, stageOptions, fetchData } = useTagManagement(
-  selectedEventIdRef,
-  ref([]),
-)
 
 const loading = ref(false)
 const codeText = ref('')
@@ -351,9 +347,6 @@ const triggerExport = async () => {
 
   loading.value = true
   try {
-    selectedEventIdRef.value = props.selectedEventId
-    await fetchData(props.selectedEventId)
-
     const json = await datasetStore.exportDataset(allShips.value, props.selectedEventId)
 
     codeText.value = json
@@ -439,20 +432,25 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
       showResultModal.value = true
     } else {
       // JSON (Fleet Analysis) Import
+      // 取得に失敗しても空の定義のままインポートを続ける(従来どおり)
+      let defs: EventTagDefs = { tagMap: {}, stageTagMap: {}, stageOptions: [] }
       if (props.selectedEventId) {
-        selectedEventIdRef.value = props.selectedEventId
-        await fetchData(props.selectedEventId)
+        try {
+          defs = await loadEventTagDefs(props.selectedEventId)
+        } catch (error) {
+          console.error('Error fetching stage and tag options:', error)
+        }
       }
 
       const tMap: Record<number, { tagId: number; tagName: string }> = {}
-      for (const k in tagMap.value) {
-        const v = tagMap.value[k]
+      for (const k in defs.tagMap) {
+        const v = defs.tagMap[k]
         tMap[v.tagId] = { tagId: v.tagId, tagName: v.tagName }
       }
 
       const sTagMap: Record<string, { tagId: number; tagName: string }[]> = {}
-      for (const k in stageTagMap.value) {
-        const v = stageTagMap.value[k]
+      for (const k in defs.stageTagMap) {
+        const v = defs.stageTagMap[k]
         sTagMap[k] = v.map((t) => ({ tagId: t.tagId, tagName: t.tagName }))
       }
 
@@ -463,7 +461,7 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
         selectedEventId: props.selectedEventId,
         tagMap: tMap,
         stageTagMap: sTagMap,
-        stageOptions: stageOptions.value,
+        stageOptions: defs.stageOptions,
         mode,
       })
       window.location.reload()

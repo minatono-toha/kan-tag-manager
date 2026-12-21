@@ -156,7 +156,6 @@
         <div class="main-content tables-row flex-1 min-h-[calc(100%-60px)]">
           <div
             class="tag-manage-container flex-none flex flex-col"
-            ref="tagManageContainerRef"
             :style="tagManageColumnStyle"
           >
             <TagManageTable
@@ -176,7 +175,7 @@
           </div>
 
           <!-- 表は内容幅にする(flex-1 で引き伸ばすと列に不要な余白が入る)。余った幅は特攻表が使う。 -->
-          <div class="list-container flex flex-col flex-none" ref="shipListContainerRef" :style="shipListColumnStyle">
+          <div class="list-container flex flex-col flex-none" :style="shipListColumnStyle">
             <ShipListTable
               :ships="finalShips"
               :loading="loading"
@@ -197,17 +196,18 @@
             />
           </div>
 
-          <div class="attack-container flex-1 flex flex-col" ref="attackContainerRef">
+          <div class="attack-container flex-1 flex flex-col">
             <AttackTable
               v-if="selectedEventId"
               :filteredUniqueOrigs="intersectedShips"
               :selectedEventId="selectedEventId!"
               :header-target="headerSlotSelectors.attack"
+              :sort-mode="attackSortByMode"
+              :all-expanded="attackIsAllExpanded"
               @update-sorted-ships="handleSortedShipsUpdate"
               @loading="handleLoading"
               @update-sort-mode="handleSortModeUpdate"
               @update-is-all-expanded="handleIsAllExpandedUpdate"
-              ref="attackTableRef"
             />
             <div v-else class="p-4 text-center text-gray-500">
               イベントを選択してください
@@ -268,6 +268,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { Ship, ExpandedShip } from '@/types/interfaces'
+import type { AttackSortMode } from '@/types/ui'
 import ShipFilterTabs from './components/ship/ShipFilterTabs.vue'
 import TableTitle from './components/common/TableTitle.vue'
 import ShipListTable from './components/ship/ShipListTable.vue'
@@ -326,19 +327,13 @@ const modalShips = ref<Ship[]>([])
 const modalVisible = ref(false)
 const modalShipIndex = ref<number>(0)
 const scrollRef = ref<HTMLElement | null>(null)
-const scrollPositions = ref<{ [key: string]: number }>({})
-
-// Refs for table containers
-const tagManageContainerRef = ref<HTMLElement | null>(null)
-const shipListContainerRef = ref<HTMLElement | null>(null)
-const attackContainerRef = ref<HTMLElement | null>(null)
 
 const sortedShipsFromAttackTable = ref<ExpandedShip[]>([])
 const selectedEventId = ref<number | null>(null)
 const loading = ref(false)
 const shipListDisplayMode = ref<'detail' | 'nameOnly'>('nameOnly')
 const showUnownedShips = ref(true)
-const attackSortByMode = ref<string>('area')
+const attackSortByMode = ref<AttackSortMode>('area')
 const attackIsAllExpanded = ref<boolean>(false)
 
 // Dynamic scaling
@@ -534,7 +529,7 @@ const handleEventSelected = (eventId: number) => {
   selectedEventId.value = eventId
 }
 
-const handleSortModeUpdate = (mode: string) => {
+const handleSortModeUpdate = (mode: AttackSortMode) => {
   attackSortByMode.value = mode
 }
 
@@ -542,18 +537,13 @@ const handleIsAllExpandedUpdate = (expanded: boolean) => {
   attackIsAllExpanded.value = expanded
 }
 
-const attackTableRef = ref<InstanceType<typeof AttackTable> | null>(null)
-
+// ボタンは App の状態を変えるだけ。AttackTable が props の変化に反応して実際の並べ替え・展開を行う。
 const handleToggleSortMode = () => {
-  if (attackTableRef.value?.toggleSortMode) {
-    attackTableRef.value.toggleSortMode()
-  }
+  attackSortByMode.value = attackSortByMode.value === 'area' ? 'tag' : 'area'
 }
 
 const handleToggleAllStages = () => {
-  if (attackTableRef.value?.toggleAllStages) {
-    attackTableRef.value.toggleAllStages()
-  }
+  attackIsAllExpanded.value = !attackIsAllExpanded.value
 }
 
 const openModal = (orig: number, shipIndex: number) => {
@@ -619,8 +609,6 @@ const handleVariantSelectFromModal = async (orig: number, variantId: number) => 
 
 const onScroll = () => {
   if (scrollRef.value) {
-    const scrollTop = scrollRef.value.scrollTop
-    scrollPositions.value = { ...scrollPositions.value, main: scrollTop }
     syncHeadBandScroll(scrollRef.value.scrollLeft)
   }
 }

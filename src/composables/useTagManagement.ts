@@ -16,6 +16,71 @@ export interface TagDef {
   tagColor: string
 }
 
+export interface EventTagDefs {
+  tagMap: Record<number, TagDef>
+  stageTagMap: Record<string, TagDef[]>
+  stageOptions: string[]
+}
+
+// イベントの tags と eventmap から、札定義・海域ごとの札・海域の選択肢を組み立てる。
+// 取得に失敗したら例外を投げる(呼び出し側で扱う)。
+export async function loadEventTagDefs(eventId: number): Promise<EventTagDefs> {
+  // 1. Fetch tags
+  const tagDocs = await loadEventMaster('tags', eventId)
+  const tMap: Record<number, TagDef> = {}
+  tagDocs.forEach((data) => {
+    const id = Number(data.tagId)
+    if (!isNaN(id) && id !== 0) {
+      tMap[id] = {
+        tagId: id,
+        tagName: data.tagName || '',
+        tagColor: data.tagColor || '',
+      }
+    }
+  })
+
+  // 2. Fetch eventmap (stages)
+  const mapDocs = await loadEventMaster('eventmap', eventId)
+
+  const stages = new Set<string>()
+  const sTagMap: Record<string, TagDef[]> = {}
+
+  mapDocs.forEach((data) => {
+    if (data.stage) {
+      stages.add(data.stage)
+
+      // Collect tags for this stage
+      const tagsForStage: TagDef[] = []
+      ;[data.tagId1, data.tagId2, data.tagId3, data.tagId4].forEach((rawId) => {
+        const id = Number(rawId)
+        if (!isNaN(id) && id !== 0 && tMap[id]) {
+          tagsForStage.push(tMap[id])
+        }
+      })
+
+      // Deduplicate based on tagId
+      const uniqueTags = tagsForStage.filter(
+        (tag, index, self) => index === self.findIndex((t) => t.tagId === tag.tagId),
+      )
+
+      if (uniqueTags.length > 0) {
+        sTagMap[data.stage] = uniqueTags
+      }
+    }
+  })
+
+  // 攻略に使われない札(ギミック用)は eventmap に出てこないので、
+  // 擬似海域「ギミック用」の札として持たせて割当先から選べるようにする。
+  // 該当が無いイベントではキーごと作らない(選択肢は '-' 表示になる)。
+  const gimmickTags = collectGimmickTags(tMap, sTagMap)
+  if (gimmickTags.length > 0) {
+    sTagMap[GIMMICK_STAGE] = gimmickTags
+  }
+
+  // stageOptions は eventmap 由来の海域のみ。擬似海域は札選択側で別枠に出す。
+  return { tagMap: tMap, stageTagMap: sTagMap, stageOptions: Array.from(stages).sort(compareStages) }
+}
+
 export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref<ExpandedShip[]>) {
   // Key format: `${orig}_${shipIndex}`
   const tagManagementData = ref<Map<string, TagManagement>>(new Map())
@@ -30,68 +95,14 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
 
     try {
       loading.value = true
-
-      // 1. Fetch tags
-      const tagDocs = await loadEventMaster('tags', eventId)
-      const tMap: Record<number, TagDef> = {}
-      tagDocs.forEach((data) => {
-        const id = Number(data.tagId)
-        if (!isNaN(id) && id !== 0) {
-          tMap[id] = {
-            tagId: id,
-            tagName: data.tagName || '',
-            tagColor: data.tagColor || '',
-          }
-        }
-      })
-      tagMap.value = tMap
-
-      // 2. Fetch eventmap (stages)
-      const mapDocs = await loadEventMaster('eventmap', eventId)
-
-      const stages = new Set<string>()
-      const sTagMap: Record<string, TagDef[]> = {}
-
-      mapDocs.forEach((data) => {
-        if (data.stage) {
-          stages.add(data.stage)
-
-          // Collect tags for this stage
-          const tagsForStage: TagDef[] = []
-          ;[data.tagId1, data.tagId2, data.tagId3, data.tagId4].forEach(rawId => {
-            const id = Number(rawId)
-            if (!isNaN(id) && id !== 0 && tMap[id]) {
-              tagsForStage.push(tMap[id])
-            }
-          })
-
-          // Deduplicate based on tagId
-          const uniqueTags = tagsForStage.filter((tag, index, self) =>
-            index === self.findIndex((t) => t.tagId === tag.tagId)
-          )
-
-          if (uniqueTags.length > 0) {
-             sTagMap[data.stage] = uniqueTags
-          }
-        }
-      })
-
-      // 攻略に使われない札(ギミック用)は eventmap に出てこないので、
-      // 擬似海域「ギミック用」の札として持たせて割当先から選べるようにする。
-      // 該当が無いイベントではキーごと作らない(選択肢は '-' 表示になる)。
-      const gimmickTags = collectGimmickTags(tMap, sTagMap)
-      if (gimmickTags.length > 0) {
-        sTagMap[GIMMICK_STAGE] = gimmickTags
-      }
-
-      stageTagMap.value = sTagMap
-
-      // stageOptions は eventmap 由来の海域のみ。擬似海域は札選択側で別枠に出す。
-      stageOptions.value = Array.from(stages).sort(compareStages)
+      const defs = await loadEventTagDefs(eventId)
+      tagMap.value = defs.tagMap
+      stageTagMap.value = defs.stageTagMap
+      stageOptions.value = defs.stageOptions
     } catch (error) {
       console.error('Error fetching stage and tag options:', error)
     } finally {
-        loading.value = false
+      loading.value = false
     }
   }
 

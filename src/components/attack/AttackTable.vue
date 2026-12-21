@@ -239,6 +239,7 @@ import type { CSSProperties } from 'vue'
 import { TABLE_STYLE } from '@/constants/tableStyle'
 import { distributeSpanWidth } from '@/constants/attackColumns'
 import type { Event, ExpandedShip } from '@/types/interfaces'
+import type { AttackSortMode } from '@/types/ui'
 import { useAttackData } from '@/composables/useAttackData'
 import { contrastingTextColor } from '@/utils/color'
 import TableColgroup from '@/components/common/TableColgroup.vue'
@@ -249,8 +250,13 @@ const props = withDefaults(defineProps<{
   selectedEventId: number
   // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
   headerTarget?: string | null
+  // 親が持つ並べ替え・全展開の状態。変わったらこの表の状態をそれに合わせる。
+  sortMode?: AttackSortMode
+  allExpanded?: boolean
 }>(), {
   headerTarget: null,
+  sortMode: 'area',
+  allExpanded: false,
 })
 
 const emit = defineEmits(['update-sorted-ships', 'loading', 'update-sort-mode', 'update-is-all-expanded'])
@@ -271,7 +277,6 @@ const {
   sortBy,
   toggleStage,
   toggleTag,
-  toggleSortMode,
   isExpanded,
   isTagExpanded,
   toggleAllStages,
@@ -427,6 +432,20 @@ watch(loading, (newVal) => {
   emit('loading', newVal)
 })
 
+// 親からの指示(props)に表の状態を合わせる。表自身の変化はすぐ下の emit で親へ戻るので、
+// 既に一致していれば何もしない(二重発火しない)。
+watch(() => props.sortMode, (mode) => {
+  if (mode !== sortByMode.value) sortByMode.value = mode
+})
+
+watch(() => props.allExpanded, (expanded) => {
+  if (expanded !== isAllExpanded.value) {
+    toggleAllStages()
+    // 展開対象が無いなど、指示どおりにならなかった場合も親の表示を実状態へ戻す
+    emit('update-is-all-expanded', isAllExpanded.value)
+  }
+})
+
 // Emit sort mode and expand state changes
 watch(sortByMode, (newVal) => {
   emit('update-sort-mode', newVal)
@@ -494,8 +513,6 @@ const formatSpAttackValue = (value: number | undefined): string => {
   }
   return value.toFixed(2)
 }
-// 親(App.vue)が ref 経由で呼ぶ
-defineExpose({ toggleSortMode, toggleAllStages })
 </script>
 
 <style scoped>
