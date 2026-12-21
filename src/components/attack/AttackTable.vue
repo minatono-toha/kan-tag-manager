@@ -225,9 +225,8 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {
-  defineComponent,
   ref,
   computed,
   watch,
@@ -245,311 +244,258 @@ import { contrastingTextColor } from '@/utils/color'
 import TableColgroup from '@/components/common/TableColgroup.vue'
 import FleetGuidePopup from './FleetGuidePopup.vue'
 
-export default defineComponent({
-  name: 'AttackTable',
-  components: { FleetGuidePopup, TableColgroup },
-  props: {
-    filteredUniqueOrigs: {
-      type: Array as () => ExpandedShip[],
-      required: true,
-    },
-    selectedEventId: {
-      type: Number,
-      required: true,
-    },
-    // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
-    headerTarget: {
-      type: String,
-      default: null,
-    },
-  },
-  emits: ['update-sorted-ships', 'loading', 'update-sort-mode', 'update-is-all-expanded'],
-  setup(props, { emit }) {
-    const { filteredUniqueOrigs, selectedEventId } = toRefs(props)
-
-    const {
-      eventMaps,
-      tagMap,
-      shipsWithSpAttack,
-      loading,
-      sortKey,
-      sortOrder,
-      sortByMode,
-      expandedStageNums,
-      sortedShips,
-      stageGroups,
-      tagGroups,
-      fetchAllSpAttackData,
-      sortBy,
-      toggleStage,
-      toggleTag,
-      toggleSortMode,
-      isExpanded,
-      isTagExpanded,
-      toggleAllStages,
-      isAllExpanded
-    } = useAttackData(selectedEventId, filteredUniqueOrigs)
-
-    // tag情報格納用
-    // mapからtagId1～4の値（1以上のみ）を配列で返す
-    const getTagIds = (map: Event): number[] => {
-      return [map.tagId1, map.tagId2, map.tagId3, map.tagId4].filter(id => typeof id === 'number' && id >= 1)
-    }
-
-    // ステージ名にボスマス情報(mapPlace)を付与して返す。例: E-1-1 (I)
-    const formatStageLabel = (map: Event): string => {
-      return map.mapPlace ? `${map.stage} (${map.mapPlace})` : map.stage
-    }
-
-    const getTextColor = contrastingTextColor
-
-    // --- 編成指南(fleetGuide)のポップアップ -------------------------------
-    const fleetGuide = ref({ show: false, x: 0, y: 0, title: '', content: '' })
-
-    // ダブルクリックは click を2回発火させてしまうため、ソートは少し遅らせて
-    // 2打目が来たらキャンセルする(ダブルクリックで並び順が動かないようにする)。
-    const DOUBLE_CLICK_GRACE_MS = 220
-    let pendingSortTimer: ReturnType<typeof setTimeout> | null = null
-
-    const cancelPendingSort = () => {
-      if (pendingSortTimer !== null) {
-        clearTimeout(pendingSortTimer)
-        pendingSortTimer = null
-      }
-    }
-
-    const handleMapHeaderClick = (map: Event) => {
-      cancelPendingSort()
-      pendingSortTimer = setTimeout(() => {
-        pendingSortTimer = null
-        sortBy(`mapId_${map.mapId}`)
-      }, DOUBLE_CLICK_GRACE_MS)
-    }
-
-    const handleMapHeaderDblClick = (event: MouseEvent, map: Event) => {
-      cancelPendingSort()
-      const content = map.fleetGuide?.trim()
-      if (!content) {
-        fleetGuide.value = { ...fleetGuide.value, show: false }
-        return
-      }
-      fleetGuide.value = {
-        show: true,
-        x: event.clientX,
-        y: event.clientY,
-        title: formatStageLabel(map),
-        content,
-      }
-    }
-
-    const closeFleetGuide = () => {
-      fleetGuide.value = { ...fleetGuide.value, show: false }
-    }
-
-    // 列幅は固定にすると札名が重なるので、ヘッダ側は内容に合わせた自動幅のままにする。
-    // 表を2つに分けている以上その幅は本体に伝わらないので、ヘッダで決まった列幅を
-    // 実測して本体へ渡す。本体のセルは必ず小数点2桁の数値で、幅を押し広げることが
-    // ないため、これは「ヘッダ → 本体」の一方向で完結する(測り合うループにならない)。
-    const headerTableRef = ref<HTMLTableElement | null>(null)
-    const bodyColumnWidths = ref<number[]>([])
-
-    const bodyTableStyle = computed<CSSProperties>(() =>
-      bodyColumnWidths.value.length
-        ? {
-            tableLayout: 'fixed',
-            width: `${bodyColumnWidths.value.reduce((total, w) => total + w, 0)}px`,
-          }
-        : {},
-    )
-
-    // 海域ラベルの行(area/tag どちらのモードでも thead の2行目)は、展開中のグループが
-    // 1海域=1セル、折りたたみ中のグループが colspan でまとめた1セルになっている。
-    // これを列単位にほどくと、本体の列と1対1で対応する幅の並びが得られる。
-    const measureHeaderColumns = () => {
-      const row = headerTableRef.value?.tHead?.rows[1]
-      if (!row) return
-
-      const widths: number[] = []
-      for (const cell of Array.from(row.cells)) {
-        const width = cell.getBoundingClientRect().width
-        if (width <= 0) return // 非表示中は測れないので、その回は見送る
-        widths.push(...distributeSpanWidth(width, cell.colSpan || 1))
-      }
-
-      const current = bodyColumnWidths.value
-      const unchanged =
-        widths.length === current.length &&
-        widths.every((w, i) => Math.abs(w - current[i]) < 0.5)
-      if (!unchanged) bodyColumnWidths.value = widths
-    }
-
-    let headerObserver: ResizeObserver | null = null
-
-    // 並べ替えや展開/格納でヘッダの列構成が変わったら測り直す
-    watch([sortByMode, expandedStageNums, tagGroups, stageGroups], () => {
-      nextTick(measureHeaderColumns)
-    })
-
-    onMounted(() => {
-      // fetchAllSpAttackData is called by watcher in composable or manually?
-      // In composable:
-      // watch(() => selectedEventId.value, () => { if (selectedEventId.value) fetchAllSpAttackData() })
-      // But we also need to call it initially if selectedEventId is already set.
-      if (selectedEventId.value) {
-        fetchAllSpAttackData()
-      }
-
-      if (headerTableRef.value) {
-        headerObserver = new ResizeObserver(measureHeaderColumns)
-        headerObserver.observe(headerTableRef.value)
-      }
-      nextTick(measureHeaderColumns)
-      // 日本語フォントの読み込みで札名の幅が変わるため、確定後にもう一度測る
-      if (typeof document !== 'undefined' && document.fonts) {
-        document.fonts.ready.then(measureHeaderColumns)
-      }
-    })
-
-    onUnmounted(() => {
-      headerObserver?.disconnect()
-      headerObserver = null
-      cancelPendingSort()
-    })
-
-    const totalColspan = computed(() => {
-      if (sortByMode.value === 'area') {
-        if (stageGroups.value.length === 0) return 1
-        const total = stageGroups.value.reduce((acc, group) => {
-          return acc + group.maps.length
-        }, 0)
-        return Math.max(total, 1)
-      } else {
-         if (tagGroups.value.length === 0) return 1
-         const total = tagGroups.value.reduce((acc, group) => {
-           return acc + group.maps.length
-         }, 0)
-         return Math.max(total, 1)
-      }
-    })
-
-
-
-    // Emit loading state
-    watch(loading, (newVal) => {
-      emit('loading', newVal)
-    })
-
-    // Emit sort mode and expand state changes
-    watch(sortByMode, (newVal) => {
-      emit('update-sort-mode', newVal)
-    }, { immediate: true })
-
-    watch(isAllExpanded, (newVal) => {
-      emit('update-is-all-expanded', newVal)
-    })
-
-    watch(
-      () => sortedShips.value,
-      (newSortedShips) => {
-        emit('update-sorted-ships', newSortedShips)
-      },
-      { immediate: true },
-    )
-
-    const rowStyle = {
-      height: `${TABLE_STYLE.rowHeight}px`,
-      fontSize: TABLE_STYLE.fontSize,
-    }
-    const cellStyle = {
-      padding: TABLE_STYLE.padding,
-      whiteSpace: TABLE_STYLE.whiteSpace,
-    }
-    // 表本体は縦方向の余白を詰める(タイトル行は cellStyle のまま)
-    const bodyCellStyle = {
-      padding: TABLE_STYLE.bodyPadding,
-      whiteSpace: TABLE_STYLE.whiteSpace,
-    }
-    const headerStyle = {
-      fontSize: TABLE_STYLE.fontSize,
-    }
-    // 該当なしの行。通常の行と同じ高さにして、他の2表と行がずれないようにする。
-    const emptyRowStyle = {
-      ...rowStyle,
-      height: `${TABLE_STYLE.rowHeight}px`,
-      boxSizing: 'border-box' as const,
-    }
-    const getCellStyle = (spAttackData: number | undefined) => {
-      let backgroundColor = 'rgb(255, 255, 255)'
-      if (typeof spAttackData === 'number') {
-        if (spAttackData === 1) {
-          backgroundColor = 'rgb(255, 255, 255)'
-        } else {
-          const intensity = Math.min(Math.max(spAttackData, 1.0), 2.0)
-          const red = 245
-          const green = Math.floor(255 - (intensity - 1) * 70)
-          const blue = 220
-          backgroundColor = `rgb(${red}, ${green}, ${blue})`
-        }
-      }
-      return {
-        ...bodyCellStyle,
-        backgroundColor,
-      }
-    }
-
-    const formatSpAttackValue = (value: number | undefined): string => {
-      if (typeof value !== 'number') {
-        return '-'
-      }
-      if (value === 1) {
-        return '1'
-      }
-      return value.toFixed(2)
-    }
-
-    return {
-      eventMaps,
-      shipsWithSpAttack,
-      sortedShips,
-      loading,
-      rowStyle,
-      cellStyle,
-      bodyCellStyle,
-      headerStyle,
-      emptyRowStyle,
-      getCellStyle,
-      sortKey,
-      sortOrder,
-      sortBy,
-      expandedStageNums,
-      toggleStage,
-      isExpanded,
-      stageGroups,
-      getTagIds,
-      formatStageLabel,
-      fleetGuide,
-      handleMapHeaderClick,
-      handleMapHeaderDblClick,
-      closeFleetGuide,
-      tagMap,
-      getTextColor,
-      headerTableRef,
-      bodyColumnWidths,
-      bodyTableStyle,
-      formatSpAttackValue,
-      sortByMode,
-      toggleSortMode,
-      tagGroups,
-      toggleTag,
-      isTagExpanded,
-      totalColspan,
-
-      TABLE_STYLE,
-      toggleAllStages,
-      isAllExpanded,
-    }
-  },
+const props = withDefaults(defineProps<{
+  filteredUniqueOrigs: ExpandedShip[]
+  selectedEventId: number
+  // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
+  headerTarget?: string | null
+}>(), {
+  headerTarget: null,
 })
+
+const emit = defineEmits(['update-sorted-ships', 'loading', 'update-sort-mode', 'update-is-all-expanded'])
+
+const { filteredUniqueOrigs, selectedEventId } = toRefs(props)
+
+const {
+  tagMap,
+  loading,
+  sortKey,
+  sortOrder,
+  sortByMode,
+  expandedStageNums,
+  sortedShips,
+  stageGroups,
+  tagGroups,
+  fetchAllSpAttackData,
+  sortBy,
+  toggleStage,
+  toggleTag,
+  toggleSortMode,
+  isExpanded,
+  isTagExpanded,
+  toggleAllStages,
+  isAllExpanded
+} = useAttackData(selectedEventId, filteredUniqueOrigs)
+
+// tag情報格納用
+// mapからtagId1～4の値（1以上のみ）を配列で返す
+const getTagIds = (map: Event): number[] => {
+  return [map.tagId1, map.tagId2, map.tagId3, map.tagId4].filter(id => typeof id === 'number' && id >= 1)
+}
+
+// ステージ名にボスマス情報(mapPlace)を付与して返す。例: E-1-1 (I)
+const formatStageLabel = (map: Event): string => {
+  return map.mapPlace ? `${map.stage} (${map.mapPlace})` : map.stage
+}
+
+const getTextColor = contrastingTextColor
+
+// --- 編成指南(fleetGuide)のポップアップ -------------------------------
+const fleetGuide = ref({ show: false, x: 0, y: 0, title: '', content: '' })
+
+// ダブルクリックは click を2回発火させてしまうため、ソートは少し遅らせて
+// 2打目が来たらキャンセルする(ダブルクリックで並び順が動かないようにする)。
+const DOUBLE_CLICK_GRACE_MS = 220
+let pendingSortTimer: ReturnType<typeof setTimeout> | null = null
+
+const cancelPendingSort = () => {
+  if (pendingSortTimer !== null) {
+    clearTimeout(pendingSortTimer)
+    pendingSortTimer = null
+  }
+}
+
+const handleMapHeaderClick = (map: Event) => {
+  cancelPendingSort()
+  pendingSortTimer = setTimeout(() => {
+    pendingSortTimer = null
+    sortBy(`mapId_${map.mapId}`)
+  }, DOUBLE_CLICK_GRACE_MS)
+}
+
+const handleMapHeaderDblClick = (event: MouseEvent, map: Event) => {
+  cancelPendingSort()
+  const content = map.fleetGuide?.trim()
+  if (!content) {
+    fleetGuide.value = { ...fleetGuide.value, show: false }
+    return
+  }
+  fleetGuide.value = {
+    show: true,
+    x: event.clientX,
+    y: event.clientY,
+    title: formatStageLabel(map),
+    content,
+  }
+}
+
+const closeFleetGuide = () => {
+  fleetGuide.value = { ...fleetGuide.value, show: false }
+}
+
+// 列幅は固定にすると札名が重なるので、ヘッダ側は内容に合わせた自動幅のままにする。
+// 表を2つに分けている以上その幅は本体に伝わらないので、ヘッダで決まった列幅を
+// 実測して本体へ渡す。本体のセルは必ず小数点2桁の数値で、幅を押し広げることが
+// ないため、これは「ヘッダ → 本体」の一方向で完結する(測り合うループにならない)。
+const headerTableRef = ref<HTMLTableElement | null>(null)
+const bodyColumnWidths = ref<number[]>([])
+
+const bodyTableStyle = computed<CSSProperties>(() =>
+  bodyColumnWidths.value.length
+    ? {
+        tableLayout: 'fixed',
+        width: `${bodyColumnWidths.value.reduce((total, w) => total + w, 0)}px`,
+      }
+    : {},
+)
+
+// 海域ラベルの行(area/tag どちらのモードでも thead の2行目)は、展開中のグループが
+// 1海域=1セル、折りたたみ中のグループが colspan でまとめた1セルになっている。
+// これを列単位にほどくと、本体の列と1対1で対応する幅の並びが得られる。
+const measureHeaderColumns = () => {
+  const row = headerTableRef.value?.tHead?.rows[1]
+  if (!row) return
+
+  const widths: number[] = []
+  for (const cell of Array.from(row.cells)) {
+    const width = cell.getBoundingClientRect().width
+    if (width <= 0) return // 非表示中は測れないので、その回は見送る
+    widths.push(...distributeSpanWidth(width, cell.colSpan || 1))
+  }
+
+  const current = bodyColumnWidths.value
+  const unchanged =
+    widths.length === current.length &&
+    widths.every((w, i) => Math.abs(w - current[i]) < 0.5)
+  if (!unchanged) bodyColumnWidths.value = widths
+}
+
+let headerObserver: ResizeObserver | null = null
+
+// 並べ替えや展開/格納でヘッダの列構成が変わったら測り直す
+watch([sortByMode, expandedStageNums, tagGroups, stageGroups], () => {
+  nextTick(measureHeaderColumns)
+})
+
+onMounted(() => {
+  // fetchAllSpAttackData is called by watcher in composable or manually?
+  // In composable:
+  // watch(() => selectedEventId.value, () => { if (selectedEventId.value) fetchAllSpAttackData() })
+  // But we also need to call it initially if selectedEventId is already set.
+  if (selectedEventId.value) {
+    fetchAllSpAttackData()
+  }
+
+  if (headerTableRef.value) {
+    headerObserver = new ResizeObserver(measureHeaderColumns)
+    headerObserver.observe(headerTableRef.value)
+  }
+  nextTick(measureHeaderColumns)
+  // 日本語フォントの読み込みで札名の幅が変わるため、確定後にもう一度測る
+  if (typeof document !== 'undefined' && document.fonts) {
+    document.fonts.ready.then(measureHeaderColumns)
+  }
+})
+
+onUnmounted(() => {
+  headerObserver?.disconnect()
+  headerObserver = null
+  cancelPendingSort()
+})
+
+const totalColspan = computed(() => {
+  if (sortByMode.value === 'area') {
+    if (stageGroups.value.length === 0) return 1
+    const total = stageGroups.value.reduce((acc, group) => {
+      return acc + group.maps.length
+    }, 0)
+    return Math.max(total, 1)
+  } else {
+     if (tagGroups.value.length === 0) return 1
+     const total = tagGroups.value.reduce((acc, group) => {
+       return acc + group.maps.length
+     }, 0)
+     return Math.max(total, 1)
+  }
+})
+
+
+
+// Emit loading state
+watch(loading, (newVal) => {
+  emit('loading', newVal)
+})
+
+// Emit sort mode and expand state changes
+watch(sortByMode, (newVal) => {
+  emit('update-sort-mode', newVal)
+}, { immediate: true })
+
+watch(isAllExpanded, (newVal) => {
+  emit('update-is-all-expanded', newVal)
+})
+
+watch(
+  () => sortedShips.value,
+  (newSortedShips) => {
+    emit('update-sorted-ships', newSortedShips)
+  },
+  { immediate: true },
+)
+
+const rowStyle = {
+  height: `${TABLE_STYLE.rowHeight}px`,
+  fontSize: TABLE_STYLE.fontSize,
+}
+const cellStyle = {
+  padding: TABLE_STYLE.padding,
+  whiteSpace: TABLE_STYLE.whiteSpace,
+}
+// 表本体は縦方向の余白を詰める(タイトル行は cellStyle のまま)
+const bodyCellStyle = {
+  padding: TABLE_STYLE.bodyPadding,
+  whiteSpace: TABLE_STYLE.whiteSpace,
+}
+const headerStyle = {
+  fontSize: TABLE_STYLE.fontSize,
+}
+// 該当なしの行。通常の行と同じ高さにして、他の2表と行がずれないようにする。
+const emptyRowStyle = {
+  ...rowStyle,
+  height: `${TABLE_STYLE.rowHeight}px`,
+  boxSizing: 'border-box' as const,
+}
+const getCellStyle = (spAttackData: number | undefined) => {
+  let backgroundColor = 'rgb(255, 255, 255)'
+  if (typeof spAttackData === 'number') {
+    if (spAttackData === 1) {
+      backgroundColor = 'rgb(255, 255, 255)'
+    } else {
+      const intensity = Math.min(Math.max(spAttackData, 1.0), 2.0)
+      const red = 245
+      const green = Math.floor(255 - (intensity - 1) * 70)
+      const blue = 220
+      backgroundColor = `rgb(${red}, ${green}, ${blue})`
+    }
+  }
+  return {
+    ...bodyCellStyle,
+    backgroundColor,
+  }
+}
+
+const formatSpAttackValue = (value: number | undefined): string => {
+  if (typeof value !== 'number') {
+    return '-'
+  }
+  if (value === 1) {
+    return '1'
+  }
+  return value.toFixed(2)
+}
+// 親(App.vue)が ref 経由で呼ぶ
+defineExpose({ toggleSortMode, toggleAllStages })
 </script>
 
 <style scoped>

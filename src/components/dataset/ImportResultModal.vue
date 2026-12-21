@@ -33,20 +33,14 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent, PropType } from 'vue'
+<script setup lang="ts">
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'ImportResultModal',
-  components: {
-    BaseShipModal
-  },
-  props: {
-    total: { type: Number, required: true },
-    success: { type: Number, required: true },
-    excluded: { type: Array as PropType<string[]>, required: true }
-  },
-  emits: ['close']
-})
+defineProps<{
+  total: number
+  success: number
+  excluded: string[]
+}>()
+
+defineEmits(['close'])
 </script>

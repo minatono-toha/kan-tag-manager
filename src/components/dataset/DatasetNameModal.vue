@@ -48,64 +48,43 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref, watch, nextTick } from 'vue'
+<script setup lang="ts">
+import { ref, watch, nextTick } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'DatasetNameModal',
-  components: {
-    BaseShipModal
-  },
-  props: {
-    visible: {
-      type: Boolean,
-      required: true
-    },
-    title: {
-      type: String,
-      default: '新規データセット作成'
-    },
-    confirmText: {
-      type: String,
-      default: '作成'
-    },
-    initialName: {
-      type: String,
-      default: ''
-    }
-  },
-  emits: ['close', 'confirm'],
-  setup(props, { emit }) {
-    const { theme } = useTheme()
-    const name = ref('')
-    const inputRef = ref<HTMLInputElement | null>(null)
+const props = withDefaults(defineProps<{
+  visible: boolean
+  title?: string
+  confirmText?: string
+  initialName?: string
+}>(), {
+  title: '新規データセット作成',
+  confirmText: '作成',
+  initialName: ''
+})
 
-    watch(() => props.visible, (val) => {
-      if (val) {
-        name.value = props.initialName
-        nextTick(() => {
-          inputRef.value?.focus()
-          if (props.initialName) {
-            inputRef.value?.select()
-          }
-        })
+const emit = defineEmits(['close', 'confirm'])
+
+const { theme } = useTheme()
+const name = ref('')
+const inputRef = ref<HTMLInputElement | null>(null)
+
+watch(() => props.visible, (val) => {
+  if (val) {
+    name.value = props.initialName
+    nextTick(() => {
+      inputRef.value?.focus()
+      if (props.initialName) {
+        inputRef.value?.select()
       }
     })
-
-    const handleConfirm = () => {
-      if (!name.value.trim()) return
-      emit('confirm', name.value.trim())
-      name.value = ''
-    }
-
-    return {
-      theme,
-      name,
-      inputRef,
-      handleConfirm
-    }
   }
 })
+
+const handleConfirm = () => {
+  if (!name.value.trim()) return
+  emit('confirm', name.value.trim())
+  name.value = ''
+}
 </script>

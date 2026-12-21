@@ -39,15 +39,8 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'ImportDestinationModal',
-  components: {
-    BaseShipModal
-  },
-  emits: ['select', 'cancel']
-})
+defineEmits(['select', 'cancel'])
 </script>

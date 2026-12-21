@@ -57,137 +57,125 @@
   </Teleport>
 </template>
 
-<script lang="ts">
-import { defineComponent, computed, watch, onUnmounted } from 'vue'
+<script setup lang="ts">
+import { computed, watch, onUnmounted } from 'vue'
 
-export default defineComponent({
-  name: 'BaseShipModal',
-  props: {
-    visible: {
-      type: Boolean,
-      required: true
-    },
-    title: {
-      type: String,
-      default: ''
-    },
-    width: {
-      type: String,
-      default: 'md',
-      validator: (value: string) => ['sm', 'md', 'lg', 'xl'].includes(value)
-    },
-    zIndex: {
-      type: Number,
-      default: 2000
-    },
-    closeOnOverlay: {
-      type: Boolean,
-      default: true
-    },
-    showDefaultFooter: {
-      type: Boolean,
-      default: false
-    },
-    showCancel: {
-      type: Boolean,
-      default: true
-    },
-    showConfirm: {
-      type: Boolean,
-      default: true
-    },
-    cancelText: {
-      type: String,
-      default: 'キャンセル'
-    },
-    confirmText: {
-      type: String,
-      default: 'OK'
-    },
-    confirmDisabled: {
-      type: Boolean,
-      default: false
-    },
-    confirmVariant: {
-      type: String,
-      default: 'primary',
-      validator: (value: string) => ['primary', 'danger'].includes(value)
-    }
+// validator を残すため、型ベースではなく実行時宣言で props を定義する。
+const props = defineProps({
+  visible: {
+    type: Boolean,
+    required: true
   },
-  emits: ['close', 'cancel', 'confirm'],
-  setup(props, { emit }) {
-    const containerClass = computed(() => {
-      return 'modal-container'
-    })
-
-    const widthClass = computed(() => {
-      const widths: Record<string, string> = {
-        sm: 'w-80',
-        md: 'w-96',
-        lg: 'w-[500px]',
-        xl: 'w-[600px]'
-      }
-      return widths[props.width]
-    })
-
-    const zIndexClass = computed(() => {
-      return `z-[${props.zIndex}]`
-    })
-
-    const confirmButtonClass = computed(() => {
-      if (props.confirmVariant === 'danger') {
-        return 'bg-red-600 hover:bg-red-700'
-      }
-      return 'bg-blue-600 hover:bg-blue-700'
-    })
-
-    const handleOverlayClick = () => {
-      if (props.closeOnOverlay) {
-        emit('close')
-      }
-    }
-
-    const handleCancel = () => {
-      emit('cancel')
-      emit('close')
-    }
-
-    const handleConfirm = () => {
-      emit('confirm')
-    }
-
-    // Esc キーでモーダルをキャンセル/クローズする。
-    // オーバーレイクリックと違い、closeOnOverlay=false のモーダルでも Esc は
-    // 明示的な操作なので常に受け付ける。handleCancel と同じく cancel/close を発火する。
-    const handleKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        handleCancel()
-      }
-    }
-
-    watch(
-      () => props.visible,
-      (isVisible) => {
-        if (isVisible) document.addEventListener('keydown', handleKeydown)
-        else document.removeEventListener('keydown', handleKeydown)
-      },
-      { immediate: true }
-    )
-
-    onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
-
-    return {
-      containerClass,
-      widthClass,
-      zIndexClass,
-      confirmButtonClass,
-      handleOverlayClick,
-      handleCancel,
-      handleConfirm
-    }
+  title: {
+    type: String,
+    default: ''
+  },
+  width: {
+    type: String,
+    default: 'md',
+    validator: (value: string) => ['sm', 'md', 'lg', 'xl'].includes(value)
+  },
+  zIndex: {
+    type: Number,
+    default: 2000
+  },
+  closeOnOverlay: {
+    type: Boolean,
+    default: true
+  },
+  showDefaultFooter: {
+    type: Boolean,
+    default: false
+  },
+  showCancel: {
+    type: Boolean,
+    default: true
+  },
+  showConfirm: {
+    type: Boolean,
+    default: true
+  },
+  cancelText: {
+    type: String,
+    default: 'キャンセル'
+  },
+  confirmText: {
+    type: String,
+    default: 'OK'
+  },
+  confirmDisabled: {
+    type: Boolean,
+    default: false
+  },
+  confirmVariant: {
+    type: String,
+    default: 'primary',
+    validator: (value: string) => ['primary', 'danger'].includes(value)
   }
 })
+
+const emit = defineEmits(['close', 'cancel', 'confirm'])
+
+const containerClass = computed(() => {
+  return 'modal-container'
+})
+
+const widthClass = computed(() => {
+  const widths: Record<string, string> = {
+    sm: 'w-80',
+    md: 'w-96',
+    lg: 'w-[500px]',
+    xl: 'w-[600px]'
+  }
+  return widths[props.width]
+})
+
+const zIndexClass = computed(() => {
+  return `z-[${props.zIndex}]`
+})
+
+const confirmButtonClass = computed(() => {
+  if (props.confirmVariant === 'danger') {
+    return 'bg-red-600 hover:bg-red-700'
+  }
+  return 'bg-blue-600 hover:bg-blue-700'
+})
+
+const handleOverlayClick = () => {
+  if (props.closeOnOverlay) {
+    emit('close')
+  }
+}
+
+const handleCancel = () => {
+  emit('cancel')
+  emit('close')
+}
+
+const handleConfirm = () => {
+  emit('confirm')
+}
+
+// Esc キーでモーダルをキャンセル/クローズする。
+// オーバーレイクリックと違い、closeOnOverlay=false のモーダルでも Esc は
+// 明示的な操作なので常に受け付ける。handleCancel と同じく cancel/close を発火する。
+const handleKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    handleCancel()
+  }
+}
+
+watch(
+  () => props.visible,
+  (isVisible) => {
+    if (isVisible) document.addEventListener('keydown', handleKeydown)
+    else document.removeEventListener('keydown', handleKeydown)
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => document.removeEventListener('keydown', handleKeydown))
 </script>
 
 <style scoped>

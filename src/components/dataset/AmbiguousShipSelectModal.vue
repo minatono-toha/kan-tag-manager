@@ -40,35 +40,24 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent, computed, type PropType } from 'vue'
+<script setup lang="ts">
+import { computed } from 'vue'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 import { normalizeShipName, type AmbiguousShipPrompt } from '@/utils/ambiguousShips'
 import type { Ship } from '@/types/interfaces'
 
-export default defineComponent({
-  name: 'AmbiguousShipSelectModal',
-  components: {
-    BaseShipModal,
-  },
-  props: {
-    prompt: {
-      type: Object as PropType<AmbiguousShipPrompt>,
-      required: true,
-    },
-  },
-  emits: ['select', 'cancel'],
-  setup(props) {
-    // 候補の艦名がすべて同じ(宗谷 等)なら艦名では区別できないので改装段階を添える。
-    const sameName = computed(() => {
-      const names = new Set(props.prompt.candidates.map((c) => normalizeShipName(c.name || '')))
-      return names.size === 1
-    })
+const props = defineProps<{
+  prompt: AmbiguousShipPrompt
+}>()
 
-    const candidateNote = (candidate: Ship) =>
-      sameName.value ? `改装段階:${candidate.updateLevel}` : candidate.name
+defineEmits(['select', 'cancel'])
 
-    return { candidateNote }
-  },
+// 候補の艦名がすべて同じ(宗谷 等)なら艦名では区別できないので改装段階を添える。
+const sameName = computed(() => {
+  const names = new Set(props.prompt.candidates.map((c) => normalizeShipName(c.name || '')))
+  return names.size === 1
 })
+
+const candidateNote = (candidate: Ship) =>
+  sameName.value ? `改装段階:${candidate.updateLevel}` : candidate.name
 </script>

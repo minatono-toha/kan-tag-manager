@@ -92,8 +92,8 @@
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, onMounted, ref, computed, nextTick } from 'vue'
+<script setup lang="ts">
+import { onMounted, ref, computed, nextTick } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
@@ -107,125 +107,97 @@ interface Dataset {
   createdAt: number
 }
 
-export default defineComponent({
-  name: 'DatasetTabs',
-  components: { DatasetNameModal, DatasetDeleteModal, DatasetSwitchModal },
-  setup() {
-    const { theme } = useTheme()
-    const datasetStore = useDatasetStore()
-    const showNameModal = ref(false)
-    const newDatasetName = ref('')
-    const showDeleteModal = ref(false)
-    const showSwitchModal = ref(false)
-    const deleteTargetId = ref<string | null>(null)
-    const switchTargetId = ref<string | null>(null)
+const { theme } = useTheme()
+const datasetStore = useDatasetStore()
+const showNameModal = ref(false)
+const newDatasetName = ref('')
+const showDeleteModal = ref(false)
+const showSwitchModal = ref(false)
+const deleteTargetId = ref<string | null>(null)
+const switchTargetId = ref<string | null>(null)
 
-    const editingDatasetId = ref<string | null>(null)
-    const editingName = ref('')
-    const editInputRefs = ref<Record<string, HTMLInputElement>>({})
+const editingDatasetId = ref<string | null>(null)
+const editingName = ref('')
+const editInputRefs = ref<Record<string, HTMLInputElement>>({})
 
-    // Guard to prevent multiple modals
-    const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value || showSwitchModal.value)
+// Guard to prevent multiple modals
+const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value || showSwitchModal.value)
 
-    onMounted(() => {
-       datasetStore.loadDatasets()
-    })
-
-    const switchDataset = (id: string) => {
-      if (isAnyModalOpen.value) return
-      if (id === datasetStore.activeDatasetId) return
-      switchTargetId.value = id
-      showSwitchModal.value = true
-    }
-
-    const handleSwitchDataset = async () => {
-      if (switchTargetId.value) {
-        await datasetStore.switchDataset(switchTargetId.value)
-        showSwitchModal.value = false
-        switchTargetId.value = null
-        window.location.reload()
-      }
-    }
-
-    const openAddModal = () => {
-      if (isAnyModalOpen.value) return
-      // 開いた時刻で作り直す(モーダルを開き直したら名前も今の時刻になる)
-      newDatasetName.value = formatTimestampName()
-      showNameModal.value = true
-    }
-
-    // Creating a new dataset automatically switches to it.
-    // We can reuse handleSwitchLogic or call store directly.
-    const handleCreateDataset = (name: string) => {
-      const id = datasetStore.addDataset(name)
-      showNameModal.value = false
-      // Auto switch
-      switchDataset(id)
-    }
-
-    const confirmDelete = (id: string) => {
-      if (isAnyModalOpen.value) return
-      deleteTargetId.value = id
-      showDeleteModal.value = true
-    }
-
-    const handleDeleteDataset = async () => {
-      if (deleteTargetId.value) {
-        const reloadNeeded = await datasetStore.deleteDataset(deleteTargetId.value)
-        showDeleteModal.value = false
-        deleteTargetId.value = null
-        if (reloadNeeded) window.location.reload()
-      }
-    }
-
-    const startEditing = (ds: Dataset) => {
-      editingDatasetId.value = ds.id
-      editingName.value = ds.name
-      nextTick(() => {
-        const input = editInputRefs.value[ds.id]
-        if (input) {
-          input.focus()
-          input.select()
-        }
-      })
-    }
-
-    const saveEdit = () => {
-      if (!editingDatasetId.value) return
-      const name = editingName.value.trim()
-      if (name && name !== datasetStore.datasets.find(d => d.id === editingDatasetId.value)?.name) {
-        datasetStore.renameDataset(editingDatasetId.value, name)
-      }
-      editingDatasetId.value = null
-    }
-
-    const cancelEdit = () => {
-      editingDatasetId.value = null
-    }
-
-    return {
-      theme,
-      datasetStore,
-      switchDataset,
-      openAddModal,
-      confirmDelete,
-      showNameModal,
-      newDatasetName,
-      handleCreateDataset,
-      showDeleteModal,
-      handleDeleteDataset,
-      showSwitchModal,
-      handleSwitchDataset,
-      isAnyModalOpen,
-      editingDatasetId,
-      editingName,
-      editInputRefs,
-      startEditing,
-      saveEdit,
-      cancelEdit
-    }
-  }
+onMounted(() => {
+   datasetStore.loadDatasets()
 })
+
+const switchDataset = (id: string) => {
+  if (isAnyModalOpen.value) return
+  if (id === datasetStore.activeDatasetId) return
+  switchTargetId.value = id
+  showSwitchModal.value = true
+}
+
+const handleSwitchDataset = async () => {
+  if (switchTargetId.value) {
+    await datasetStore.switchDataset(switchTargetId.value)
+    showSwitchModal.value = false
+    switchTargetId.value = null
+    window.location.reload()
+  }
+}
+
+const openAddModal = () => {
+  if (isAnyModalOpen.value) return
+  // 開いた時刻で作り直す(モーダルを開き直したら名前も今の時刻になる)
+  newDatasetName.value = formatTimestampName()
+  showNameModal.value = true
+}
+
+// Creating a new dataset automatically switches to it.
+// We can reuse handleSwitchLogic or call store directly.
+const handleCreateDataset = (name: string) => {
+  const id = datasetStore.addDataset(name)
+  showNameModal.value = false
+  // Auto switch
+  switchDataset(id)
+}
+
+const confirmDelete = (id: string) => {
+  if (isAnyModalOpen.value) return
+  deleteTargetId.value = id
+  showDeleteModal.value = true
+}
+
+const handleDeleteDataset = async () => {
+  if (deleteTargetId.value) {
+    const reloadNeeded = await datasetStore.deleteDataset(deleteTargetId.value)
+    showDeleteModal.value = false
+    deleteTargetId.value = null
+    if (reloadNeeded) window.location.reload()
+  }
+}
+
+const startEditing = (ds: Dataset) => {
+  editingDatasetId.value = ds.id
+  editingName.value = ds.name
+  nextTick(() => {
+    const input = editInputRefs.value[ds.id]
+    if (input) {
+      input.focus()
+      input.select()
+    }
+  })
+}
+
+const saveEdit = () => {
+  if (!editingDatasetId.value) return
+  const name = editingName.value.trim()
+  if (name && name !== datasetStore.datasets.find(d => d.id === editingDatasetId.value)?.name) {
+    datasetStore.renameDataset(editingDatasetId.value, name)
+  }
+  editingDatasetId.value = null
+}
+
+const cancelEdit = () => {
+  editingDatasetId.value = null
+}
 </script>
 
 <style scoped>

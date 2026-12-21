@@ -37,26 +37,15 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
 import { useTheme } from '@/composables/useTheme'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'DatasetDeleteModal',
-  components: {
-    BaseShipModal
-  },
-  props: {
-    visible: {
-      type: Boolean,
-      required: true
-    },
-  },
-  emits: ['close', 'confirm'],
-  setup() {
-    const { theme } = useTheme()
-    return { theme }
-  }
-})
+defineProps<{
+  visible: boolean
+}>()
+
+defineEmits(['close', 'confirm'])
+
+const { theme } = useTheme()
 </script>
