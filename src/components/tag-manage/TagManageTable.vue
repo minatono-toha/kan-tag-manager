@@ -6,12 +6,12 @@
     <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
       <table class="tag-manage-table text-sm" :style="tableStyle">
         <TableColgroup :widths="columnWidths" />
-        <thead class="bg-surface-muted">
+        <thead>
         <tr>
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assigned') }"
             class="border text-left align-top relative pb-6"
-            :class="assignedFilter !== null ? 'filter-active' : 'bg-surface-muted'"
+            :class="{ 'filter-active': assignedFilter !== null }"
           >
             割当済
             <span
@@ -27,7 +27,7 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('preserve') }"
             class="border text-left align-top relative pb-6"
-            :class="preserveFilter !== null ? 'filter-active' : 'bg-surface-muted'"
+            :class="{ 'filter-active': preserveFilter !== null }"
           >
             温存
             <span
@@ -43,7 +43,7 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('targetStage') }"
             class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="targetStageFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
+            :class="{ 'filter-active': targetStageFilter.length > 0 }"
             title="クリックで札順ソート(昇順→降順→解除)"
             @click="handleHeaderSortClick($event, 'targetStage')"
           >
@@ -62,7 +62,7 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assignedTag') }"
             class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="assignedTagFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
+            :class="{ 'filter-active': assignedTagFilter.length > 0 }"
             title="クリックで札順ソート(昇順→降順→解除)"
             @click="handleHeaderSortClick($event, 'assignedTag')"
           >
@@ -82,7 +82,7 @@
             v-if="showComment"
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('comment') }"
             class="border text-left align-top relative pb-6"
-            :class="commentFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
+            :class="{ 'filter-active': commentFilter.length > 0 }"
           >
             コメント
             <span

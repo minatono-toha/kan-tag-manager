@@ -6,10 +6,10 @@
     <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
       <table class="ship-list-table text-sm" :style="tableStyle">
         <TableColgroup :widths="columnWidths" />
-        <thead class="bg-surface-muted">
+        <thead>
         <tr>
-          <th v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top bg-surface-muted">図鑑ID</th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="shipTypeFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'">
+          <th v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top">図鑑ID</th>
+          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': shipTypeFilter.length > 0 }">
             <div>艦種</div>
             <span
               @click="toggleShipTypeFilter($event)"
@@ -21,7 +21,7 @@
               <FilterIcon v-else />
             </span>
           </th>
-          <th :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="searchQuery.trim() ? 'filter-active' : 'bg-surface-muted'">
+          <th :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': searchQuery.trim() }">
             <div class="font-bold">艦名</div>
             <!-- 注記は1行に収める。収まる幅は SHIP_LIST_COLUMNS.name で確保している。 -->
             <div class="ship-name-note font-normal text-fg-muted">
@@ -37,7 +37,7 @@
               <FilterIcon v-else />
             </span>
           </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="classSearchQuery.trim() ? 'filter-active' : 'bg-surface-muted'">
+          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': classSearchQuery.trim() }">
             <div>艦型・艦番</div>
             <span
               @click="toggleClassSearch($event)"
@@ -49,7 +49,7 @@
               <FilterIcon v-else />
             </span>
           </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="speedFilterValue ? 'filter-active' : 'bg-surface-muted'">
+          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': speedFilterValue }">
             <div>速力</div>
             <span
               @click="toggleSpeedFilter($event)"
@@ -61,7 +61,7 @@
               <FilterIcon v-else />
             </span>
           </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="nationalityFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'">
+          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': nationalityFilter.length > 0 }">
             <div>国籍</div>
             <span
               @click="toggleNationalityFilter($event)"
@@ -73,7 +73,7 @@
               <FilterIcon v-else />
             </span>
           </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="groundAtkFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'">
+          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="{ 'filter-active': groundAtkFilter.length > 0 }">
             <div>対地装備</div>
             <span
               @click="toggleGroundAtkFilter($event)"
@@ -117,12 +117,12 @@
               <div class="flex flex-row gap-1" @click.stop>
                 <button
                   @click="incrementShip(ship.orig)"
-                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted leading-none"
+                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted hover:text-fg leading-none"
                   title="所持数+1"
                 >+</button>
                 <button
                   @click="decrementShip(ship.orig)"
-                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted leading-none"
+                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted hover:text-fg leading-none"
                   title="所持数-1"
                 >-</button>
               </div>
@@ -145,7 +145,7 @@
                  <span
                     v-if="ship.ownershipCount > 0"
                     @click.stop="toggleVariantPopup($event, ship)"
-                    class="cursor-pointer text-fg-muted select-none text-xs w-6 h-5 flex items-center justify-center"
+                    class="cursor-pointer text-fg-muted hover:text-fg select-none text-xs w-6 h-5 flex items-center justify-center"
                     title="改装段階変更"
                  >▼</span>
               </div>

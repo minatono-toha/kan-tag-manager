@@ -127,7 +127,7 @@
                 :href="attackSource.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="attack-source ml-auto pl-4 text-xs text-fg-muted underline whitespace-nowrap"
+                class="attack-source ml-auto pl-4 text-xs text-fg-muted hover:text-link underline whitespace-nowrap"
               >
                 {{ attackSourceLabel }}
               </a>

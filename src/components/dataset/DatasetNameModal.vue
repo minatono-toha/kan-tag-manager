@@ -9,7 +9,7 @@
   >
     <div class="mb-4">
       <label
-        class="block text-sm font-medium mb-1 text-fg-label"
+        class="block text-sm font-medium mb-1 text-fg"
       >
         データセット名
       </label>
@@ -17,7 +17,7 @@
         ref="inputRef"
         v-model="name"
         type="text"
-        class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors bg-field placeholder-hint"
+        class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors placeholder-hint"
         placeholder="名前を入力"
         @keyup.enter="handleConfirm"
       />

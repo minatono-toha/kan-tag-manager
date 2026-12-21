@@ -6,7 +6,7 @@
     <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
       <!-- ヘッダは内容に合わせて自動で幅が決まる。ここで決まった列幅を本体へ渡す。 -->
       <table class="sp-attack-table sp-attack-table--header text-sm" ref="headerTableRef">
-        <thead class="bg-surface-muted" :style="headerStyle">
+        <thead :style="headerStyle">
           <!-- Area Mode Header -->
           <template v-if="sortByMode === 'area'">
             <tr>
@@ -15,7 +15,7 @@
                 :key="'stageNum-' + group.stageNum"
                 :colspan="isExpanded(group.stageNum) ? group.maps.length : group.maps.length"
                 :style="cellStyle"
-                class="border sp-col text-center cursor-pointer align-top bg-surface-muted"
+                class="border sp-col text-center cursor-pointer align-top"
                 @click="toggleStage(group.stageNum)"
               >
                 E-{{ group.stageNum }}
@@ -29,7 +29,7 @@
                     v-for="map in group.maps"
                     :key="'mapId-' + map.mapId"
                     :style="cellStyle"
-                    class="border sp-col text-center cursor-pointer align-top bg-surface-muted select-none"
+                    class="border sp-col text-center cursor-pointer align-top select-none"
                     :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
                     @click="handleMapHeaderClick(map)"
                     @dblclick="handleMapHeaderDblClick($event, map)"
@@ -44,7 +44,7 @@
                   <th
                     :colspan="group.maps.length"
                     :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top bg-surface-muted"
+                    class="border sp-col sp-col-collapsed text-center align-top"
                     :key="'stageNum-colspan-' + group.stageNum"
                   >
                     <!-- mapId非表示 -->
@@ -60,7 +60,7 @@
                     v-for="map in group.maps"
                     :key="'tagId-' + map.mapId"
                     :style="cellStyle"
-                    class="border sp-col text-center align-top bg-surface-muted"
+                    class="border sp-col text-center align-top"
                   >
                     <template v-for="tagId in getTagIds(map)" :key="'tag-' + map.mapId + '-' + tagId">
                       <span
@@ -75,7 +75,7 @@
                   <th
                     :colspan="group.maps.length"
                     :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top bg-surface-muted"
+                    class="border sp-col sp-col-collapsed text-center align-top"
                     :key="'tagId-colspan-' + group.stageNum"
                   >
                     <!-- tagId非表示 -->

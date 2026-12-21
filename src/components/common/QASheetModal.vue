@@ -13,7 +13,7 @@
         <div
           class="px-6 py-4 border-b flex justify-between items-center flex-none bg-panel-head border-panel-line"
         >
-          <h2 class="text-xl font-bold text-panel-title">公開QA</h2>
+          <h2 class="text-xl font-bold text-fg">公開QA</h2>
           <button
             @click="$emit('close')"
             class="transition-colors text-fg-subtle hover:text-fg-subtle-hover"
@@ -61,7 +61,7 @@
                   v-model="internalSearchQuery"
                   @input="handleSearch"
                   placeholder="検索..."
-                  class="w-full pl-8 pr-4 py-1.5 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all bg-field placeholder-gray-400"
+                  class="w-full pl-8 pr-4 py-1.5 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder-gray-400"
                 />
                 <div class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -117,7 +117,7 @@
                     <span class="inline-flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full bg-blue-100 text-blue-600 font-bold text-xs">Q</span>
                     <div class="flex-1 pt-1">
                       <p
-                        class="font-medium whitespace-pre-wrap text-fg-strong"
+                        class="font-medium whitespace-pre-wrap text-fg"
                       >
                         {{ qa.qa_question }}
                       </p>
@@ -126,11 +126,11 @@
 
                   <!-- Answer -->
                   <div
-                    class="p-4 flex items-start gap-3 border-t bg-panel-answer border-panel-answer-line"
+                    class="p-4 flex items-start gap-3 border-t bg-panel-answer border-panel-line"
                   >
                     <span class="inline-flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full bg-green-100 text-green-600 font-bold text-xs">A</span>
                     <div
-                      class="flex-1 pt-1 whitespace-pre-wrap text-fg-label"
+                      class="flex-1 pt-1 whitespace-pre-wrap text-fg"
                     >
                       {{ qa.qa_answer || '回答をお待ちください' }}
                     </div>

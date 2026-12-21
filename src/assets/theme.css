@@ -20,20 +20,16 @@
 [data-theme='light'] {
   /* 面(背景) */
   --surface: 255 255 255; /* 旧 .bg-white */
-  --surface-muted: 249 250 251; /* 旧 .bg-gray-50 / .bg-gray-100 / input・select の背景 */
-  --surface-raised: 229 231 235; /* 旧 .bg-gray-200(操作バー・ボタンの地) */
+  --surface-muted: 249 250 251; /* 旧 .bg-gray-50 / .bg-gray-100 / input・select の背景(入力欄はすべてこれ) */
+  --surface-raised: 229 231 235; /* 旧 .bg-gray-200(操作バー・ボタンの地・--bg-tertiary) */
   --surface-raised-hover: 209 213 219;
-  --surface-alt: 243 244 246; /* 旧 --bg-tertiary */
-  --field: 255 255 255; /* bg-white を付けていた入力欄の背景 */
 
   /* 文字 */
-  --fg: 17 24 39; /* 本文。旧 .text-gray-700 / body の color */
+  --fg: 17 24 39; /* 本文・ラベル・見出し寄りの強調。旧 .text-gray-700 / body の color */
   --fg-muted: 107 114 128; /* 旧 .text-gray-500 */
   --fg-subtle: 107 114 128; /* 補足(ダーク系では fg-muted より暗い) */
-  --fg-subtle-hover: 107 114 128; /* fg-subtle の hover(light は旧 .text-gray-500 が hover を止めていたので同じ色) */
+  --fg-subtle-hover: 55 65 81; /* fg-subtle の hover(旧 .hover:text-gray-700) */
   --fg-soft: 75 85 99; /* ダイアログ本文・ボタン文字 */
-  --fg-label: 17 24 39; /* 入力欄のラベル・回答文 */
-  --fg-strong: 17 24 39; /* 見出し寄りの強調(選択中タブ・質問文) */
   --hint: 117 117 117; /* placeholder(ブラウザ既定色) */
   --link: 37 99 235;
   --link-hover: 30 64 175;
@@ -58,7 +54,6 @@
 
   /* ポップアップ(FilterPopup・ステージ選択など) */
   --popup-bg: 255 255 255;
-  --popup-border: 209 213 219;
   --popup-hover: 243 244 246;
 
   /* モーダル・ダイアログ */
@@ -66,26 +61,22 @@
   --panel-fg: 17 24 39; /* 本体の文字(旧 --text-modal) */
   --panel-head: 249 250 251; /* 見出し帯・サイドバー */
   --panel-line: 229 231 235;
-  --panel-title: 31 41 55;
   --panel-hover: 229 231 235;
   --panel-well: 249 250 251; /* 一覧の下地 */
   --panel-answer: 249 250 251;
-  --panel-answer-line: 243 244 246;
   --ghost-hover: 243 244 246; /* 枠なしボタンの hover */
-  --card-hover: 255 255 255; /* ShipCard の hover。light は旧 .bg-white が hover 色を止めていたので地と同じ */
+  --card-hover: 239 246 255; /* ShipCard の hover(旧 hover:bg-blue-50) */
 
-  /* 艦種ボタン(ShipFilterTabs) */
+  /* 艦種ボタン(ShipFilterTabs)と、データセットのタブの非選択(DatasetTabs)。同じ半透明の地・hover を共有 */
   --chip-bg: 229 231 235;
   --chip-fg: 17 24 39;
   --chip-hover: 209 213 219;
   --chip-line: 209 213 219;
 
-  /* データセットのタブ(DatasetTabs) */
+  /* データセットのタブ(DatasetTabs)の帯と非選択の文字 */
   --tab-bar-bg: 249 250 251;
   --tab-line: 209 213 219;
-  --tab-idle-bg: 229 231 235;
   --tab-idle-fg: 75 85 99;
-  --tab-idle-hover: 249 250 251;
 
   /* 妖精のフキダシ(FairyTips) */
   --bubble-bg: 255 255 255;
@@ -107,16 +98,12 @@
 [data-theme='gradient'] {
   --surface-muted: 17 24 39;
   --surface-raised: 55 65 81;
-  --surface-raised-hover: 55 65 81; /* 旧 .bg-gray-200 の上書きが hover も止めていたので同じ色 */
-  --surface-alt: 55 65 81;
-  --field: 17 24 39;
+  --surface-raised-hover: 75 85 99; /* gray-600。地(gray-700)より一段明るく */
 
   --fg: 249 250 251;
   --fg-subtle: 156 163 175;
   --fg-subtle-hover: 255 255 255;
   --fg-soft: 209 213 219;
-  --fg-label: 209 213 219;
-  --fg-strong: 255 255 255;
   --hint: 156 163 175;
   --link: 147 197 253;
   --link-hover: 191 219 254;
@@ -132,13 +119,11 @@
   --panel-fg: 243 244 246;
   --panel-head: 17 24 39;
   --panel-line: 55 65 81;
-  --panel-title: 255 255 255;
   --panel-hover: 31 41 55;
   --panel-well: 17 24 39;
   --panel-well-a: 0.5;
   --panel-answer: 55 65 81;
   --panel-answer-a: 0.5;
-  --panel-answer-line: 55 65 81;
   --ghost-hover: 55 65 81;
   --card-hover: 75 85 99;
 
@@ -150,11 +135,7 @@
   --chip-line: 255 255 255;
   --chip-line-a: 0.3;
 
-  --tab-idle-bg: 31 41 55;
-  --tab-idle-bg-a: 0.4;
   --tab-idle-fg: 156 163 175;
-  --tab-idle-hover: 55 65 81;
-  --tab-idle-hover-a: 0.6;
 
   --bubble-bg: 31 41 55;
   --bubble-bg-a: 0.9;
@@ -178,7 +159,6 @@
   --tabs-bg: 0 0 0;
   --tabs-bg-a: 0;
   --popup-bg: 31 41 55;
-  --popup-border: 75 85 99;
   --popup-hover: 55 65 81;
   --tab-bar-bg: 17 24 39;
   --tab-line: 75 85 99;
@@ -195,11 +175,7 @@
   --surface-raised: 59 130 200;
   --surface-raised-a: 0.3;
   --surface-raised-hover: 59 130 200;
-  --surface-raised-hover-a: 0.3;
-  --surface-alt: 59 130 200;
-  --surface-alt-a: 0.3;
-  --field-a: 0.5;
-  --field: 30 58 138;
+  --surface-raised-hover-a: 0.45;
 
   --fg-muted: 229 231 235;
 
@@ -218,8 +194,6 @@
   --tabs-bg-a: 0;
 
   --popup-bg: 17 24 39;
-  --popup-border: 99 102 241;
-  --popup-border-a: 0.5;
   --popup-hover: 30 58 138;
   --popup-hover-a: 0.5;
 
@@ -237,7 +211,7 @@
    (新しく書く CSS は上のトークンを直接使う) */
 :root {
   --bg-secondary: rgb(var(--surface-muted) / var(--surface-muted-a, 1));
-  --bg-tertiary: rgb(var(--surface-alt) / var(--surface-alt-a, 1));
+  --bg-tertiary: rgb(var(--surface-raised) / var(--surface-raised-a, 1));
   --text-primary: rgb(var(--fg));
   --text-secondary: rgb(var(--fg-muted));
   --border-color: rgb(var(--border) / var(--border-a, 1));
@@ -247,7 +221,7 @@
   --table-accent: rgb(var(--accent));
   --bg-popup: rgb(var(--popup-bg));
   --text-popup: rgb(var(--panel-fg));
-  --border-popup: rgb(var(--popup-border) / var(--popup-border-a, 1));
+  --border-popup: rgb(var(--border) / var(--border-a, 1));
   --bg-popup-hover: rgb(var(--popup-hover) / var(--popup-hover-a, 1));
   --bg-row-assigned: rgb(var(--row-assigned-bg));
   --text-row-assigned: rgb(var(--panel-fg));
@@ -333,9 +307,6 @@
    th / td / input の規則 (0,1,1) より強かった。トークンのクラスに
    置き換えても同じ勝ち負けにするため、(0,2,1) で明示する。
    ======================================== */
-[data-theme] th.bg-surface-muted {
-  background-color: rgb(var(--surface-muted) / var(--surface-muted-a, 1)) !important;
-}
 
 /* AttackTable(.sp-attack-table)の td は上の黒文字規則が勝つので除く */
 [data-theme] table:not(.sp-attack-table) td.text-fg-muted {
@@ -344,9 +315,4 @@
 
 [data-theme] input.bg-surface {
   background-color: rgb(var(--surface) / var(--surface-a, 1)) !important;
-}
-
-/* bg-field: light だけ白、dark 系は入力欄の既定(surface-muted)と同じ */
-[data-theme] input.bg-field {
-  background-color: rgb(var(--field) / var(--field-a, 1)) !important;
 }

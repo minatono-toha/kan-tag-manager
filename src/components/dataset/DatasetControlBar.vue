@@ -34,7 +34,7 @@
                 />
                 <button
                   @click="copyCode"
-                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-fg-muted rounded-full hover:bg-gray-200 transition-colors"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg rounded-full hover:bg-gray-200 transition-colors"
                   title="コピー"
                 >
                   <svg
@@ -104,7 +104,7 @@
             href="https://github.com/minatono-toha/kan-tag-manager"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-fg-muted transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="GitHub リポジトリ"
           >
             <svg
@@ -120,7 +120,7 @@
           </a>
           <a
             href="mailto:kantagmanager@gmail.com"
-            class="flex items-center text-fg-muted transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="メールで問い合わせ"
           >
             <svg
@@ -137,7 +137,7 @@
             href="https://x.com/kantagmng2"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-fg-muted transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="X (旧Twitter)"
           >
             <svg

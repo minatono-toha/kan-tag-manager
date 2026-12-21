@@ -11,8 +11,8 @@
         :class="[
           'border-tab-line',
           ds.id === datasetStore.activeDatasetId
-            ? 'bg-surface font-medium z-10 -mt-[1px] border-t-surface pt-1 text-fg-strong'
-            : 'bg-tab-idle-bg text-tab-idle-fg hover:bg-tab-idle-hover'
+            ? 'bg-surface font-medium z-10 -mt-[1px] border-t-surface pt-1 text-fg'
+            : 'bg-chip-bg text-tab-idle-fg hover:bg-chip-hover'
         ]"
         @click="switchDataset(ds.id)"
       >

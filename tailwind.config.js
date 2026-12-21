@@ -9,16 +9,12 @@ const TOKENS = [
   'surface-muted',
   'surface-raised',
   'surface-raised-hover',
-  'surface-alt',
-  'field',
   // 文字
   'fg',
   'fg-muted',
   'fg-subtle',
   'fg-subtle-hover',
   'fg-soft',
-  'fg-label',
-  'fg-strong',
   'hint',
   'link',
   'link-hover',
@@ -37,18 +33,15 @@ const TOKENS = [
   'tabs-bg',
   // ポップアップ
   'popup-bg',
-  'popup-border',
   'popup-hover',
   // モーダル・ダイアログ
   'panel',
   'panel-fg',
   'panel-head',
   'panel-line',
-  'panel-title',
   'panel-hover',
   'panel-well',
   'panel-answer',
-  'panel-answer-line',
   'ghost-hover',
   'card-hover',
   // 艦種ボタン
@@ -59,9 +52,7 @@ const TOKENS = [
   // データセットのタブ
   'tab-bar-bg',
   'tab-line',
-  'tab-idle-bg',
   'tab-idle-fg',
-  'tab-idle-hover',
 ]
 
 module.exports = {

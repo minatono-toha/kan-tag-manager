@@ -1,6 +1,6 @@
 <template>
   <div class="tabs-container shadow-sm transition-colors duration-300">
-    <div class="px-1 pt-[2px] text-sm font-bold text-fg-label">艦種選択ボタン</div>
+    <div class="px-1 pt-[2px] text-sm font-bold text-fg">艦種選択ボタン</div>
     <div class="flex flex-wrap gap-0 px-1 pb-0 pt-[1px]">
       <!-- 全選択ボタン -->
       <button
