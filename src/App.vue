@@ -230,7 +230,6 @@
       cancelText="キャンセル"
       @confirm="confirmTypeChange"
       @cancel="cancelTypeChange"
-      @close="cancelTypeChange"
     />
   </div>
 </template>
