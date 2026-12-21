@@ -116,7 +116,6 @@
             getTagData(ship.orig, ship.shipIndex).targetStage,
             getTagData(ship.orig, ship.shipIndex).comment,
             showComment,
-            theme,
             getRowClass(ship.orig, ship.shipIndex),
           ]"
           :style="{ ...rowStyle, ...rowBoxSizing }"
@@ -561,12 +560,10 @@ const props = withDefaults(
     updateTagManagement: (data: TagManagement) => Promise<void>
     // 表示切替はコメント欄の出し入れのみ。他の列は常に出す。
     showComment?: boolean
-    theme?: 'light' | 'dark' | 'gradient'
   }>(),
   {
     showComment: false,
     headerTarget: null,
-    theme: 'light',
   },
 )
 

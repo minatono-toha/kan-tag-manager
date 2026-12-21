@@ -76,27 +76,25 @@
       :initial-name="newDatasetName"
       @close="showNameModal = false"
       @confirm="handleCreateDataset"
-      :theme="theme"
     />
 
     <DatasetDeleteModal
       :visible="showDeleteModal"
       @close="showDeleteModal = false"
       @confirm="handleDeleteDataset"
-      :theme="theme"
     />
 
     <DatasetSwitchModal
       :visible="showSwitchModal"
       @close="showSwitchModal = false"
       @confirm="handleSwitchDataset"
-      :theme="theme"
     />
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent, onMounted, ref, computed, nextTick } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
 import DatasetDeleteModal from './DatasetDeleteModal.vue'
@@ -112,13 +110,8 @@ interface Dataset {
 export default defineComponent({
   name: 'DatasetTabs',
   components: { DatasetNameModal, DatasetDeleteModal, DatasetSwitchModal },
-  props: {
-    theme: {
-      type: String,
-      default: 'light'
-    }
-  },
   setup() {
+    const { theme } = useTheme()
     const datasetStore = useDatasetStore()
     const showNameModal = ref(false)
     const newDatasetName = ref('')
@@ -211,6 +204,7 @@ export default defineComponent({
     }
 
     return {
+      theme,
       datasetStore,
       switchDataset,
       openAddModal,

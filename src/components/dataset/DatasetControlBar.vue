@@ -173,7 +173,7 @@
       </div>
     </div>
 
-    <QASheetModal :visible="qaModalVisible" :theme="theme" @close="qaModalVisible = false" />
+    <QASheetModal :visible="qaModalVisible" @close="qaModalVisible = false" />
 
     <!-- Modals -->
     <ImportDestinationModal
@@ -220,8 +220,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed, onMounted, type PropType } from 'vue'
+import { defineComponent, ref, computed, onMounted } from 'vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { useTheme } from '@/composables/useTheme'
 import { useDatasetStore } from '@/stores/datasetStore'
 import { useShips } from '@/composables/useShips'
 import { useTagManagement } from '@/composables/useTagManagement'
@@ -247,12 +248,9 @@ export default defineComponent({
       type: Number,
       default: 0,
     },
-    theme: {
-      type: String as PropType<'light' | 'dark' | 'gradient'>,
-      default: 'light',
-    },
   },
   setup(props) {
+    const { theme } = useTheme()
     const datasetStore = useDatasetStore()
     const { allShips } = useShips()
     const selectedEventIdRef = ref(props.selectedEventId)
@@ -269,7 +267,7 @@ export default defineComponent({
     // 最上段のテキストリンク(公開QA / ご意見箱)。ダーク系テーマではバー自体が暗くなり、
     // blue-600 だと背景と同系統に沈んで読みにくいので、明度を上げた青に切り替える。
     const textLinkClass = computed(() =>
-      props.theme === 'light'
+      theme.value === 'light'
         ? 'text-blue-600 hover:text-blue-800'
         : 'text-blue-300 hover:text-blue-200',
     )

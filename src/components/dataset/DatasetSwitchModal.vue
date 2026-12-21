@@ -1,7 +1,6 @@
 <template>
   <BaseShipModal
     :visible="visible"
-    :theme="theme"
     title="データセットの切り替え"
     @close="$emit('close')"
     @confirm="$emit('confirm')"
@@ -39,6 +38,7 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
 export default defineComponent({
@@ -51,11 +51,11 @@ export default defineComponent({
       type: Boolean,
       required: true
     },
-    theme: {
-      type: String,
-      default: 'light'
-    }
   },
-  emits: ['close', 'confirm']
+  emits: ['close', 'confirm'],
+  setup() {
+    const { theme } = useTheme()
+    return { theme }
+  }
 })
 </script>

@@ -166,6 +166,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 import { useQASheet } from '@/composables/useQASheet'
 import {
   QA_CATEGORIES,
@@ -177,8 +178,9 @@ import { formatDate } from '@/utils/date'
 
 const props = defineProps<{
   visible: boolean
-  theme?: 'light' | 'dark' | 'gradient'
 }>()
+
+const { theme } = useTheme()
 
 defineEmits<{
   (e: 'close'): void

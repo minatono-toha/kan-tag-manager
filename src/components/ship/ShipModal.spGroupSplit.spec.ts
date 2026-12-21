@@ -4,7 +4,7 @@ import ShipModal from './ShipModal.vue'
 import type { Ship } from '@/types/interfaces'
 import { SP_GROUP_SPLIT_NOTE } from '@/utils/shipSort'
 
-// jsdom には matchMedia が無い(useTheme が onMounted 時に参照する)。
+// jsdom には matchMedia が無い(useTheme が初回呼び出し時に参照する)。
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,

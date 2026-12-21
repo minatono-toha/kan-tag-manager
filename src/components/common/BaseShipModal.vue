@@ -67,11 +67,6 @@ export default defineComponent({
       type: Boolean,
       required: true
     },
-    theme: {
-      type: String,
-      default: 'light',
-      validator: (value: string) => ['light', 'dark', 'gradient'].includes(value)
-    },
     title: {
       type: String,
       default: ''

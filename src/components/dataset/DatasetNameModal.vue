@@ -1,7 +1,6 @@
 <template>
   <BaseShipModal
     :visible="visible"
-    :theme="theme"
     :title="title"
     @close="$emit('close')"
     @confirm="handleConfirm"
@@ -51,6 +50,7 @@
 
 <script lang="ts">
 import { defineComponent, ref, watch, nextTick } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
 export default defineComponent({
@@ -62,10 +62,6 @@ export default defineComponent({
     visible: {
       type: Boolean,
       required: true
-    },
-    theme: {
-      type: String,
-      default: 'light'
     },
     title: {
       type: String,
@@ -82,6 +78,7 @@ export default defineComponent({
   },
   emits: ['close', 'confirm'],
   setup(props, { emit }) {
+    const { theme } = useTheme()
     const name = ref('')
     const inputRef = ref<HTMLInputElement | null>(null)
 
@@ -104,6 +101,7 @@ export default defineComponent({
     }
 
     return {
+      theme,
       name,
       inputRef,
       handleConfirm

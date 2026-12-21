@@ -38,7 +38,6 @@
       <DatasetControlBar
          :selectedEventId="selectedEventId || 0"
          :all-ships="allShips"
-         :theme="theme"
       />
 
       <!-- イベント選択 -->
@@ -55,7 +54,6 @@
           :filters="filters"
           :selectedFilterIds="selectedFilterIds"
           :isAllSelected="isAllSelected"
-          :theme="theme"
           :filterActive="isTableFilterActive"
           :filteredCount="filteredShipCount"
           @toggle-filter="toggleFilter"
@@ -173,7 +171,6 @@
               :tagMap="tagMap"
               :updateTagManagement="updateTagManagement"
               :showComment="tagManageShowComment"
-              :theme="theme"
               @filter-change="handleTagFilterChange"
             />
           </div>
@@ -189,7 +186,6 @@
                :show-unowned-ships="showUnownedShips"
                :selectedEventId="selectedEventId"
               :tagManagementData="tagManagementData"
-              :theme="theme"
               :all-ships="allShips"
                :variant-map="shipVariantMap"
                :source-ships="expandedShips"
@@ -233,7 +229,7 @@
     </div>
 
     <!-- Dataset Tabs (Bottom Fixed) -->
-    <DatasetTabs class="flex-none z-[100]" :theme="theme" />
+    <DatasetTabs class="flex-none z-[100]" />
 
     <!-- モーダル -->
     <ShipModal

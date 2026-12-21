@@ -103,7 +103,6 @@
             ship.ownershipCount,
             getDisplayShip(ship).bannerId,
             displayMode,
-            theme,
             getRowClass(ship.orig, ship.shipIndex)
           ]"
           :style="{ ...rowStyle, ...rowBoxSizing }"
@@ -338,13 +337,11 @@ const props = withDefaults(defineProps<{
   displayMode: 'detail' | 'nameOnly'
   selectedEventId: number | null
   tagManagementData: Map<string, TagManagement>
-  theme?: 'light' | 'dark' | 'gradient'
   allShips?: Ship[]
   variantMap: Map<string, number>
   showUnownedShips: boolean
   sourceShips: ExpandedShip[]
 }>(), {
-  theme: 'light',
   headerTarget: null,
   allShips: () => []
 })

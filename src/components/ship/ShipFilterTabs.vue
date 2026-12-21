@@ -43,17 +43,16 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 
 const props = withDefaults(defineProps<{
   filters: { id: number; label: string }[]
   selectedFilterIds: number[]
   isAllSelected: boolean
-  theme?: 'light' | 'dark' | 'gradient'
   // 各表の絞り込みが効いているか(未所持艦の表示切替は含めない)と、そのときの表示行数。
   filterActive?: boolean
   filteredCount?: number
 }>(), {
-  theme: 'light',
   filterActive: false,
   filteredCount: 0
 })
@@ -65,7 +64,8 @@ defineEmits<{
 
 
 
-const isDarkTheme = computed(() => props.theme === 'dark' || props.theme === 'gradient')
+const { theme } = useTheme()
+const isDarkTheme = computed(() => theme.value === 'dark' || theme.value === 'gradient')
 
 // "Select All" Button Class
 const allSelectedClass = computed(() => {
