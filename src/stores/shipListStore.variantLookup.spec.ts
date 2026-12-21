@@ -1,6 +1,10 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { nextTick } from 'vue'
-import { useShips } from './useShips'
+import { createPinia, setActivePinia, storeToRefs } from 'pinia'
+import { useMasterStore } from './masterStore'
+import { useOwnershipStore } from './ownershipStore'
+import { useShipListStore } from './shipListStore'
+import { useUiStore } from './uiStore'
 import type { Ship, UserShip } from '@/types/interfaces'
 
 // jsdom には IndexedDB が無い。実際の永続化に近い形(保存した内容がそのまま読める)で
@@ -26,8 +30,18 @@ const makeShip = (over: Partial<Ship>): Ship => ({
 })
 
 describe('着任済み艦の改装段階変更(App.vue の handleSafeUpdateVariant 相当を再現)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    store.clear()
+  })
+
   it('変更後、expandedShips 経由で新しい variantId が引ける', async () => {
-    const { allShips, uniqueOrigs, selectedFilterIds, expandedShips, userShipMap, incrementShipCount, updateShipVariant } = useShips()
+    const { allShips, uniqueOrigs } = storeToRefs(useMasterStore())
+    const { selectedFilterIds } = storeToRefs(useUiStore())
+    const { expandedShips } = storeToRefs(useShipListStore())
+    const ownership = useOwnershipStore()
+    const { userShipMap } = storeToRefs(ownership)
+    const { incrementShipCount, updateShipVariant } = ownership
 
     const iowa = makeShip({ name: 'Iowa', bannerId: 440, updateLevel: 0 })
     const iowaKai = makeShip({ name: 'Iowa改', bannerId: 360, updateLevel: 1 })

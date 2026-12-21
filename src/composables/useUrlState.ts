@@ -1,8 +1,7 @@
 import { computed, onScopeDispose, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
-import { useShips } from '@/composables/useShips'
-import { useEvents } from '@/composables/useEvents'
+import { useMasterStore } from '@/stores/masterStore'
 
 // 選択中のイベントと艦種タブを URL のハッシュに載せる(共有リンク・ブラウザの「戻る」用)。
 //   #event=60&types=2,5
@@ -31,9 +30,9 @@ const buildHash = (eventId: number | null, typeIds: number[]) => {
 }
 
 export function useUrlState() {
-  const { selectedEventId } = storeToRefs(useUiStore())
-  const { selectedFilterIds, filters } = useShips()
-  const { events, fetchEvents } = useEvents()
+  const { selectedEventId, selectedFilterIds } = storeToRefs(useUiStore())
+  const master = useMasterStore()
+  const { events, filters } = storeToRefs(master)
 
   // イベント一覧・艦種一覧が読み込まれて URL を検証できるまでは、ハッシュに書かない
   // (起動直後の空の状態でハッシュを消してしまわないため)。
@@ -83,7 +82,7 @@ export function useUrlState() {
   // --- 起動時: ハッシュ → 状態 ---
   // EventSelect の「最新を自動選択」より先にイベント一覧を読み、URL の指定を優先する。
   // (fetchEvents は同時呼び出しを1回にまとめるので、EventSelect 側の呼び出しより先に完了処理が走る)
-  fetchEvents()
+  master.fetchEvents()
     .then(() => {
       eventsReady = true
       applyFromHash()

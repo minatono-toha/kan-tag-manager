@@ -253,38 +253,29 @@ import DatasetControlBar from './components/dataset/DatasetControlBar.vue'
 import BaseDialog from './components/common/BaseDialog.vue'
 import FairyTips from './tips/FairyTips.vue'
 import { useTheme } from '@/composables/useTheme'
-import { useShips } from '@/composables/useShips'
 import { useUrlState } from '@/composables/useUrlState'
 import { hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
 import { useUiStore } from '@/stores/uiStore'
 import { useTagStore } from '@/stores/tagStore'
+import { useMasterStore } from '@/stores/masterStore'
+import { useOwnershipStore } from '@/stores/ownershipStore'
+import { useShipListStore } from '@/stores/shipListStore'
 import { useMasterDataStatus } from '@/composables/useMasterDataStatus'
 import { tagManageTableWidth } from '@/constants/tagManageColumns'
 import { shipListTableWidth, SHOW_LIBRARY_ID } from '@/constants/shipListColumns'
 import { ATTACK_SOURCE, ATTACK_SOURCE_LABEL } from '@/constants/attackSource'
 
 const { theme, handleThemeChange } = useTheme()
-const {
-  allShips,
-  filters,
-  selectedFilterIds,
-  expandedShips,
-  shipsToDisplay,
-  fetchShips,
-  fetchFilters,
-  toggleFilter,
-  toggleAllFilters,
-  isAllSelected,
-  handleShipFilterChange,
-  filteredShipsFromSearch,
-  isSearchActive,
-  loadUserShips,
-  incrementShipCount,
-  decrementShipCount,
-  userShipMap,
-  updateShipVariant,
-  getOwnershipCount
-} = useShips()
+// マスタ(艦・艦種)・所持データ・艦一覧の表示行は Pinia のストアが持つ。
+const master = useMasterStore()
+const { allShips, filters } = storeToRefs(master)
+const { fetchShips, fetchFilters } = master
+const ownership = useOwnershipStore()
+const { userShipMap } = storeToRefs(ownership)
+const { loadUserShips, incrementShipCount, decrementShipCount, updateShipVariant, getOwnershipCount } = ownership
+const shipList = useShipListStore()
+const { expandedShips, shipsToDisplay, isAllSelected } = storeToRefs(shipList)
+const { toggleAllFilters } = shipList
 
 // Backward compatibility for components expecting simple variant ID map
 const shipVariantMap = computed(() => {
@@ -306,6 +297,9 @@ const loading = ref(false)
 const ui = useUiStore()
 const {
   selectedEventId,
+  selectedFilterIds,
+  filteredShipsFromSearch,
+  isSearchActive,
   shipListDisplayMode,
   showUnownedShips,
   tagManageShowComment,
@@ -313,6 +307,7 @@ const {
   attackIsAllExpanded,
   showMobileNotice,
 } = storeToRefs(ui)
+const { toggleFilter, handleShipFilterChange } = ui
 // イベントと艦種タブを URL のハッシュに載せる(共有リンク・「戻る」)
 useUrlState()
 const tagStore = useTagStore()

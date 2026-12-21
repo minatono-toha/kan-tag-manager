@@ -1,5 +1,5 @@
 // Shared sort comparator for ships: filterId asc, then libraryId asc.
-// Used by useShips and useAttackData when no explicit sort key is set.
+// Used by masterStore and useAttackData when no explicit sort key is set.
 
 export interface ShipSortable {
   filterId?: number | null

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { AttackSortMode } from '@/types/ui'
+import type { ExpandedShip } from '@/types/interfaces'
 
 const MOBILE_NOTICE_WIDTH = 768
 const MOBILE_NOTICE_KEY = 'mobile-notice-dismissed'
@@ -15,6 +16,20 @@ export const useUiStore = defineStore('ui', () => {
   const tagManageShowComment = ref(false)
   const attackSortByMode = ref<AttackSortMode>('area')
   const attackIsAllExpanded = ref(false)
+
+  // 艦一覧の艦種タブ(選択中の filterId)と検索結果。URL のハッシュとは useUrlState が同期する。
+  const selectedFilterIds = ref<number[]>([])
+  const filteredShipsFromSearch = ref<ExpandedShip[]>([])
+  const isSearchActive = ref(false)
+  const toggleFilter = (id: number) => {
+    const index = selectedFilterIds.value.indexOf(id)
+    if (index > -1) selectedFilterIds.value.splice(index, 1)
+    else selectedFilterIds.value.push(id)
+  }
+  const handleShipFilterChange = (filtered: ExpandedShip[], isActive: boolean) => {
+    filteredShipsFromSearch.value = filtered
+    isSearchActive.value = isActive
+  }
 
   // 小画面向けPC推奨バナー(セッション中に一度閉じたら再表示しない)
   const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : MOBILE_NOTICE_WIDTH)
@@ -44,6 +59,11 @@ export const useUiStore = defineStore('ui', () => {
     tagManageShowComment,
     attackSortByMode,
     attackIsAllExpanded,
+    selectedFilterIds,
+    filteredShipsFromSearch,
+    isSearchActive,
+    toggleFilter,
+    handleShipFilterChange,
     windowWidth,
     mobileNoticeDismissed,
     showMobileNotice,

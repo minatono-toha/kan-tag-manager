@@ -44,4 +44,15 @@ describe('uiStore', () => {
     ui.setWindowWidth(1200)
     expect(ui.showMobileNotice).toBe(false)
   })
+
+  it('艦種タブを切り替え、検索結果を保持する', () => {
+    const ui = useUiStore()
+    ui.toggleFilter(2)
+    ui.toggleFilter(5)
+    ui.toggleFilter(2)
+    expect(ui.selectedFilterIds).toEqual([5])
+    ui.handleShipFilterChange([], true)
+    expect(ui.isSearchActive).toBe(true)
+    expect(ui.filteredShipsFromSearch).toEqual([])
+  })
 })

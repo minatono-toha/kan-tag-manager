@@ -102,7 +102,7 @@
 import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
-import { useEvents } from '@/composables/useEvents'
+import { useMasterStore } from '@/stores/masterStore'
 import ChangelogDisplay from './ChangelogDisplay.vue'
 import EquipmentAttackModal from '../attack/EquipmentAttackModal.vue'
 import { toJsDate } from '@/utils/date'
@@ -110,7 +110,9 @@ import { toJsDate } from '@/utils/date'
 const ui = useUiStore()
 const { selectedEventId } = storeToRefs(ui)
 
-const { events, sortedEvents, loading, fetchEvents } = useEvents()
+const master = useMasterStore()
+const { events, sortedEvents, eventsLoading: loading } = storeToRefs(master)
+const { fetchEvents } = master
 // const events = ref<EventInfo[]>([])
 const localSelectedEventId = ref<number | null>(selectedEventId.value)
 const eqModalVisible = ref(false)

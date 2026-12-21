@@ -83,7 +83,7 @@ export function useAttackData(selectedEventId: Ref<number | null>, filteredUniqu
 
   const sortedShips = computed(() => {
     if (!sortKey.value) {
-      // 並び順は上流(useShips.ships)で orderShipRows 済み(分割行を分割元の直下に寄せてある)。
+      // 並び順は上流(shipListStore.ships)で orderShipRows 済み(分割行を分割元の直下に寄せてある)。
       // ここで filterId/libraryId だけの単純ソートをかけ直すと、その並びが失われて崩れるため
       // 何もせずそのまま渡す。
       return [...shipsWithSpAttack.value]

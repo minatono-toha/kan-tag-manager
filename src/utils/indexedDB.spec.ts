@@ -8,7 +8,7 @@ import { reactive } from 'vue'
 describe('IndexedDB へ渡すデータの複製可能性(DataCloneError の再現)', () => {
   it('Vue の reactive でラップした値は構造化複製できない(バグの再現)', () => {
     const source = { orig: 1, shipIndex: 0, variantId: 80, lv: 99, st: [0, 0, 0], exp: [0, 0, 0], ex: 0, sp: [] }
-    // useShips.ts の userShipMap は ref<Map<...>> なので、Map から取り出した値は reactive で包まれる。
+    // ownershipStore の userShipMap は ref<Map<...>> なので、Map から取り出した値は reactive で包まれる。
     const reactiveMap = reactive(new Map([['1_0', source]]))
     const existing = reactiveMap.get('1_0')!
     // updateShipVariant がやっているのと同じスプレッド(浅いコピー)

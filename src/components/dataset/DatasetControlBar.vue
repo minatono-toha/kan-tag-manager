@@ -223,7 +223,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import { storeToRefs } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
 import { useDatasetStore } from '@/stores/datasetStore'
-import { useShips } from '@/composables/useShips'
+import { useMasterStore } from '@/stores/masterStore'
 import { loadEventTagDefs } from '@/composables/useTagManagement'
 import type { EventTagDefs } from '@/composables/useTagManagement'
 import { useTooltip } from '@/composables/useTooltip'
@@ -240,7 +240,7 @@ const { selectedEventId: uiSelectedEventId } = storeToRefs(useUiStore())
 const selectedEventId = computed(() => uiSelectedEventId.value || 0)
 
 const datasetStore = useDatasetStore()
-const { allShips } = useShips()
+const { allShips } = storeToRefs(useMasterStore())
 
 const loading = ref(false)
 const codeText = ref('')

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { isBaseFormOf, orderShipRows, hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
 import type { Ship } from '@/types/interfaces'
 
-// useShips.getUniqueOrigs と同じ選び方でグループの基本艦を決める
+// masterStore.getUniqueOrigs と同じ選び方でグループの基本艦を決める
 const pickBaseForm = (forms: Ship[]): Ship =>
   forms.reduce<Ship | undefined>((base, s) => (isBaseFormOf(s, base) ? s : base), undefined)!
 

@@ -1,30 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { effectScope, nextTick, ref, type EffectScope } from 'vue'
+import { effectScope, nextTick, type EffectScope } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
-
-// イベント一覧・艦種一覧はテストごとに差し替えられるよう、モジュールを置き換える
-const h = vi.hoisted(() => ({
-  state: null as null | {
-    events: { value: { eventId: number }[] }
-    filters: { value: { id: number; label: string }[] }
-    selectedFilterIds: { value: number[] }
-  },
-}))
-
-vi.mock('@/composables/useEvents', () => ({
-  useEvents: () => ({
-    events: h.state!.events,
-    fetchEvents: () => Promise.resolve(),
-  }),
-}))
-vi.mock('@/composables/useShips', () => ({
-  useShips: () => ({
-    selectedFilterIds: h.state!.selectedFilterIds,
-    filters: h.state!.filters,
-  }),
-}))
-
+import { useMasterStore } from '@/stores/masterStore'
 import { useUrlState } from './useUrlState'
 
 const flush = async () => {
@@ -50,15 +28,15 @@ describe('useUrlState', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
-    h.state = {
-      events: ref([{ eventId: 58 }, { eventId: 59 }, { eventId: 60 }]),
-      filters: ref([
-        { id: 1, label: 'a' },
-        { id: 2, label: 'b' },
-        { id: 5, label: 'c' },
-      ]),
-      selectedFilterIds: ref<number[]>([]),
-    } as never
+    // イベント一覧・艦種一覧は読み込み済みの状態にする(読み込み自体はスタブ)
+    const master = useMasterStore()
+    master.events = [{ eventId: 58 }, { eventId: 59 }, { eventId: 60 }] as never
+    master.filters = [
+      { id: 1, label: 'a' },
+      { id: 2, label: 'b' },
+      { id: 5, label: 'c' },
+    ]
+    vi.spyOn(master, 'fetchEvents').mockResolvedValue()
   })
 
   afterEach(() => {
@@ -70,7 +48,7 @@ describe('useUrlState', () => {
   it('ハッシュ → 状態: イベントと艦種を初期値にする', async () => {
     await start('#event=59&types=2,5')
     expect(useUiStore().selectedEventId).toBe(59)
-    expect(h.state!.selectedFilterIds.value).toEqual([2, 5])
+    expect(useUiStore().selectedFilterIds).toEqual([2, 5])
     expect(window.location.hash).toBe('#event=59&types=2,5')
   })
 
@@ -86,7 +64,7 @@ describe('useUrlState', () => {
   it('存在しないイベント ID・艦種 ID は無視する', async () => {
     await start('#event=999&types=2,77,abc')
     expect(useUiStore().selectedEventId).toBe(60)
-    expect(h.state!.selectedFilterIds.value).toEqual([2])
+    expect(useUiStore().selectedFilterIds).toEqual([2])
     expect(window.location.hash).toBe('#event=60&types=2')
   })
 
@@ -97,21 +75,21 @@ describe('useUrlState', () => {
     expect(replaceSpy).not.toHaveBeenCalled()
     expect(window.location.hash).toBe('#event=58')
 
-    h.state!.selectedFilterIds.value = [5, 1]
+    useUiStore().selectedFilterIds = [5, 1]
     await flush()
     expect(replaceSpy).toHaveBeenCalledTimes(1)
     expect(pushSpy).toHaveBeenCalledTimes(1)
     expect(window.location.hash).toBe('#event=58&types=1,5')
 
     // タブをトグル(push/splice)しても履歴は増えない
-    h.state!.selectedFilterIds.value.push(2)
+    useUiStore().selectedFilterIds.push(2)
     expect(pushSpy).toHaveBeenCalledTimes(1)
     expect(window.location.hash).toBe('#event=58&types=1,2,5')
   })
 
   it('艦種を全部外したら types キーを消し、何も無ければ # も残さない', async () => {
     await start('#event=59&types=2')
-    h.state!.selectedFilterIds.value = []
+    useUiStore().selectedFilterIds = []
     expect(window.location.hash).toBe('#event=59')
     useUiStore().selectedEventId = null
     expect(window.location.hash).toBe('')
@@ -123,7 +101,7 @@ describe('useUrlState', () => {
     window.history.replaceState(null, '', '/#event=58&types=5')
     window.dispatchEvent(new PopStateEvent('popstate'))
     expect(useUiStore().selectedEventId).toBe(58)
-    expect(h.state!.selectedFilterIds.value).toEqual([5])
+    expect(useUiStore().selectedFilterIds).toEqual([5])
     expect(pushSpy).not.toHaveBeenCalled()
     // replaceSpy は上のテスト内の手動 replaceState の1回だけ
     expect(replaceSpy).toHaveBeenCalledTimes(1)
@@ -135,7 +113,7 @@ describe('useUrlState', () => {
     replaceSpy.mockClear()
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     expect(useUiStore().selectedEventId).toBe(58)
-    expect(h.state!.selectedFilterIds.value).toEqual([1])
+    expect(useUiStore().selectedFilterIds).toEqual([1])
     expect(pushSpy).not.toHaveBeenCalled()
     expect(replaceSpy).not.toHaveBeenCalled()
   })
@@ -152,7 +130,7 @@ describe('useUrlState', () => {
     useUiStore().selectedEventId = 58
     expect(window.location.search).toBe('?qa=true')
     expect(window.location.hash).toBe('#event=58')
-    h.state!.selectedFilterIds.value = [2]
+    useUiStore().selectedFilterIds = [2]
     await flush()
     expect(window.location.search).toBe('?qa=true')
     expect(window.location.hash).toBe('#event=58&types=2')
