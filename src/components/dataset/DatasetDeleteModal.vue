@@ -8,8 +8,7 @@
     confirm-variant="danger"
   >
     <p
-      class="text-sm mb-2"
-      :class="theme !== 'light' ? 'text-gray-300' : 'text-gray-600'"
+      class="text-sm mb-2 text-fg-soft"
     >
       このデータセットを削除してもよろしいですか？<br>
       この操作は取り消せません。
@@ -20,8 +19,7 @@
         <button
           type="button"
           @click="$emit('close')"
-          class="px-4 py-2 text-sm rounded-md transition-colors"
-          :class="theme !== 'light' ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'"
+          class="px-4 py-2 text-sm rounded-md transition-colors text-fg-soft hover:bg-ghost-hover"
         >
           キャンセル
         </button>
@@ -38,7 +36,6 @@
 </template>
 
 <script setup lang="ts">
-import { useTheme } from '@/composables/useTheme'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
 defineProps<{
@@ -47,5 +44,4 @@ defineProps<{
 
 defineEmits(['close', 'confirm'])
 
-const { theme } = useTheme()
 </script>

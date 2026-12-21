@@ -6,17 +6,17 @@
     <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
       <table class="tag-manage-table text-sm" :style="tableStyle">
         <TableColgroup :widths="columnWidths" />
-        <thead class="bg-gray-100">
+        <thead class="bg-surface-muted">
         <tr>
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assigned') }"
             class="border text-left align-top relative pb-6"
-            :class="assignedFilter !== null ? 'filter-active' : 'bg-gray-100'"
+            :class="assignedFilter !== null ? 'filter-active' : 'bg-surface-muted'"
           >
             割当済
             <span
               @click="toggleAssignedFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
+              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
               title="絞り込み"
               ref="assignedIconRef"
             >
@@ -27,12 +27,12 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('preserve') }"
             class="border text-left align-top relative pb-6"
-            :class="preserveFilter !== null ? 'filter-active' : 'bg-gray-100'"
+            :class="preserveFilter !== null ? 'filter-active' : 'bg-surface-muted'"
           >
             温存
             <span
               @click="togglePreserveFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
+              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
               title="絞り込み"
               ref="preserveIconRef"
             >
@@ -43,7 +43,7 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('targetStage') }"
             class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="targetStageFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
+            :class="targetStageFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
             title="クリックで札順ソート(昇順→降順→解除)"
             @click="handleHeaderSortClick($event, 'targetStage')"
           >
@@ -51,7 +51,7 @@
             <span v-if="tagSortColumn === 'targetStage'">{{ tagSortMark }}</span>
             <span
               @click="toggleTargetStageFilter($event)"
-              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
+              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
               title="絞り込み"
               ref="targetStageIconRef"
             >
@@ -62,7 +62,7 @@
           <th
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assignedTag') }"
             class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="assignedTagFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
+            :class="assignedTagFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
             title="クリックで札順ソート(昇順→降順→解除)"
             @click="handleHeaderSortClick($event, 'assignedTag')"
           >
@@ -70,7 +70,7 @@
             <span v-if="tagSortColumn === 'assignedTag'">{{ tagSortMark }}</span>
             <span
               @click="toggleAssignedTagFilter($event)"
-              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
+              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
               title="絞り込み"
               ref="assignedTagIconRef"
             >
@@ -82,12 +82,12 @@
             v-if="showComment"
             :style="{ ...cellStyle, ...headerStyle, ...columnWidth('comment') }"
             class="border text-left align-top relative pb-6"
-            :class="commentFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
+            :class="commentFilter.length > 0 ? 'filter-active' : 'bg-surface-muted'"
           >
             コメント
             <span
               @click="toggleCommentFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
+              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
               title="絞り込み"
               ref="commentIconRef"
             >
@@ -132,7 +132,7 @@
           >
             <div
               class="inline-flex items-center justify-center w-4 h-4 border border-black rounded-sm transition-colors mx-auto"
-              :class="[getTagData(ship.orig, ship.shipIndex).assigned ? 'bg-blue-500' : 'bg-white']"
+              :class="[getTagData(ship.orig, ship.shipIndex).assigned ? 'bg-blue-500' : 'bg-surface']"
             >
               <svg
                 v-if="getTagData(ship.orig, ship.shipIndex).assigned"
@@ -168,7 +168,7 @@
                   ? 'bg-gray-300'
                   : getTagData(ship.orig, ship.shipIndex).preserve
                     ? 'bg-blue-500'
-                    : 'bg-white',
+                    : 'bg-surface',
               ]"
             >
               <svg
@@ -401,7 +401,7 @@
         @click="applyStageSelection('')"
         @keydown.enter="applyStageSelection('')"
         @keydown.space.prevent="applyStageSelection('')"
-        class="px-2 py-1 cursor-pointer text-gray-500 text-xs popup-item focus:outline-none"
+        class="px-2 py-1 cursor-pointer text-fg-muted text-xs popup-item focus:outline-none"
         tabindex="0"
         @mouseenter="hoveredArea = null"
       >
@@ -424,7 +424,7 @@
     >
       <!-- ギミック用は海域を持たないので、2段目に札を直接並べる(札が無ければ '-') -->
       <template v-if="hoveredArea === GIMMICK_STAGE">
-        <div v-if="gimmickTags.length === 0" class="px-2 py-1 text-sm text-gray-500">-</div>
+        <div v-if="gimmickTags.length === 0" class="px-2 py-1 text-sm text-fg-muted">-</div>
         <div
           v-for="tag in gimmickTags"
           :key="tag.tagId"

@@ -1,5 +1,5 @@
 <template>
-  <div class="app-container h-screen flex flex-col overflow-hidden" :class="`theme-${theme}`">
+  <div class="app-container h-screen flex flex-col overflow-hidden">
     <!-- 小画面向けPC推奨バナー -->
     <div
       v-if="showMobileNotice"
@@ -33,7 +33,7 @@
       </button>
     </div>
     <!-- 固定ヘッダーエリア -->
-    <div class="flex-none bg-white z-[100] shadow-md border-b">
+    <div class="flex-none bg-surface z-[100] shadow-md border-b">
       <!-- Dataset Control Bar (Top) -->
       <DatasetControlBar :all-ships="allShips" />
 
@@ -127,7 +127,7 @@
                 :href="attackSource.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="attack-source ml-auto pl-4 text-xs text-gray-500 hover:text-blue-600 underline whitespace-nowrap"
+                class="attack-source ml-auto pl-4 text-xs text-fg-muted underline whitespace-nowrap"
               >
                 {{ attackSourceLabel }}
               </a>
@@ -203,15 +203,15 @@
               @update-sort-mode="(mode: AttackSortMode) => (attackSortByMode = mode)"
               @update-is-all-expanded="(expanded: boolean) => (attackIsAllExpanded = expanded)"
             />
-            <div v-else class="p-4 text-center text-gray-500">
+            <div v-else class="p-4 text-center text-fg-muted">
               イベントを選択してください
             </div>
           </div>
         </div>
 
          <!-- フッター (スクロールエリア内) -->
-        <footer class="relative bg-gray-50 border-t border-gray-300 py-2 px-6 flex items-center justify-center min-h-[80px] mt-3">
-          <div class="text-xxs text-gray-500 space-y-0.5">
+        <footer class="relative bg-surface-muted border-t border-gray-300 py-2 px-6 flex items-center justify-center min-h-[80px] mt-3">
+          <div class="text-xxs text-fg-muted space-y-0.5">
             <p>本サイトは、ゲーム内イベントの攻略支援を目的とした非公式サイトです。</p>
             <p>バナー等ゲーム内で使用されている画像は、著作権法第32条に基づき、説明・識別のために必要最小限の範囲で引用しています。</p>
             <p>画像の著作権は、DMM GAMES様および原著作物の権利者に帰属します。</p>
@@ -671,7 +671,7 @@ const isModalShipUnowned = computed(() => {
    本体の横スクロールには transform で追従する(はみ出しは overflow で隠す)。 */
 .table-head-band {
   overflow: hidden;
-  background: var(--bg-primary, #fff);
+  background: var(--page-bg, #fff);
 }
 
 .head-band-inner {

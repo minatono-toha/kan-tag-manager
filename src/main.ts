@@ -1,4 +1,5 @@
 import './assets/main.css'
+import './assets/theme.css'
 import './assets/tailwind.css'
 
 import { createApp } from 'vue'

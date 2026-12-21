@@ -6,7 +6,7 @@
     <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
       <!-- ヘッダは内容に合わせて自動で幅が決まる。ここで決まった列幅を本体へ渡す。 -->
       <table class="sp-attack-table sp-attack-table--header text-sm" ref="headerTableRef">
-        <thead class="bg-gray-100" :style="headerStyle">
+        <thead class="bg-surface-muted" :style="headerStyle">
           <!-- Area Mode Header -->
           <template v-if="sortByMode === 'area'">
             <tr>
@@ -15,7 +15,7 @@
                 :key="'stageNum-' + group.stageNum"
                 :colspan="isExpanded(group.stageNum) ? group.maps.length : group.maps.length"
                 :style="cellStyle"
-                class="border sp-col text-center cursor-pointer align-top bg-gray-100"
+                class="border sp-col text-center cursor-pointer align-top bg-surface-muted"
                 @click="toggleStage(group.stageNum)"
               >
                 E-{{ group.stageNum }}
@@ -29,7 +29,7 @@
                     v-for="map in group.maps"
                     :key="'mapId-' + map.mapId"
                     :style="cellStyle"
-                    class="border sp-col text-center cursor-pointer align-top bg-gray-100 select-none"
+                    class="border sp-col text-center cursor-pointer align-top bg-surface-muted select-none"
                     :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
                     @click="handleMapHeaderClick(map)"
                     @dblclick="handleMapHeaderDblClick($event, map)"
@@ -44,7 +44,7 @@
                   <th
                     :colspan="group.maps.length"
                     :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top bg-gray-100"
+                    class="border sp-col sp-col-collapsed text-center align-top bg-surface-muted"
                     :key="'stageNum-colspan-' + group.stageNum"
                   >
                     <!-- mapId非表示 -->
@@ -60,7 +60,7 @@
                     v-for="map in group.maps"
                     :key="'tagId-' + map.mapId"
                     :style="cellStyle"
-                    class="border sp-col text-center align-top bg-gray-100"
+                    class="border sp-col text-center align-top bg-surface-muted"
                   >
                     <template v-for="tagId in getTagIds(map)" :key="'tag-' + map.mapId + '-' + tagId">
                       <span
@@ -75,7 +75,7 @@
                   <th
                     :colspan="group.maps.length"
                     :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top bg-gray-100"
+                    class="border sp-col sp-col-collapsed text-center align-top bg-surface-muted"
                     :key="'tagId-colspan-' + group.stageNum"
                   >
                     <!-- tagId非表示 -->
@@ -201,12 +201,12 @@
           <!-- 該当なしの行も通常の行と同じ高さにする(他の2表と行がずれるため、
                余白を足して高くしない) -->
           <tr v-if="!selectedEventId" :style="emptyRowStyle">
-            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-gray-500">
+            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-fg-muted">
               海域を選択してください
             </td>
           </tr>
           <tr v-else-if="sortedShips.length === 0" :style="emptyRowStyle">
-            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-gray-500">
+            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-fg-muted">
               -
             </td>
           </tr>

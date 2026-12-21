@@ -23,7 +23,6 @@ describe('useTheme(シングルトン)', () => {
     mockMatchMedia(true)
     localStorage.setItem('app-theme', 'gradient')
     expect(useTheme().theme.value).toBe('gradient')
-    expect(document.body.classList.contains('theme-gradient')).toBe(true)
     expect(document.documentElement.dataset.theme).toBe('gradient')
   })
 
@@ -34,8 +33,6 @@ describe('useTheme(シングルトン)', () => {
     a.handleThemeChange('dark')
     expect(b.theme.value).toBe('dark')
     expect(localStorage.getItem('app-theme')).toBe('dark')
-    expect(document.body.classList.contains('theme-dark')).toBe(true)
-    expect(document.body.classList.contains('theme-light')).toBe(false)
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 

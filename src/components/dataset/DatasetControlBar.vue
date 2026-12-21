@@ -1,5 +1,5 @@
 <template>
-  <div class="dataset-control-bar bg-gray-200 border-b border-gray-400 select-none py-1">
+  <div class="dataset-control-bar bg-surface-raised text-gray-900 border-b border-gray-400 select-none py-1">
     <div class="flex items-center px-2 h-full">
       <!-- Expanded Content -->
       <div class="flex items-center gap-2 flex-1 w-full justify-between">
@@ -34,7 +34,7 @@
                 />
                 <button
                   @click="copyCode"
-                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-gray-700 rounded-full hover:bg-gray-200 transition-colors"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-fg-muted rounded-full hover:bg-gray-200 transition-colors"
                   title="コピー"
                 >
                   <svg
@@ -104,7 +104,7 @@
             href="https://github.com/minatono-toha/kan-tag-manager"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted transition-colors"
             title="GitHub リポジトリ"
           >
             <svg
@@ -120,7 +120,7 @@
           </a>
           <a
             href="mailto:kantagmanager@gmail.com"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted transition-colors"
             title="メールで問い合わせ"
           >
             <svg
@@ -137,7 +137,7 @@
             href="https://x.com/kantagmng2"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted transition-colors"
             title="X (旧Twitter)"
           >
             <svg
@@ -155,8 +155,7 @@
           <button
             type="button"
             @click="qaModalVisible = true"
-            class="text-xs hover:underline whitespace-nowrap transition-colors"
-            :class="textLinkClass"
+            class="text-xs hover:underline whitespace-nowrap transition-colors text-link hover:text-link-hover"
           >
             公開QA
           </button>
@@ -164,8 +163,7 @@
             href="https://tally.so/r/2EaBrD"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-xs hover:underline whitespace-nowrap transition-colors"
-            :class="textLinkClass"
+            class="text-xs hover:underline whitespace-nowrap transition-colors text-link hover:text-link-hover"
           >
             ご意見箱
           </a>
@@ -222,7 +220,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { useTheme } from '@/composables/useTheme'
 import { storeToRefs } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
 import { useDatasetStore } from '@/stores/datasetStore'
@@ -242,7 +239,6 @@ const { selectedEventId: uiSelectedEventId } = storeToRefs(useUiStore())
 // 未選択は 0 として扱う
 const selectedEventId = computed(() => uiSelectedEventId.value || 0)
 
-const { theme } = useTheme()
 const datasetStore = useDatasetStore()
 const { allShips } = useShips()
 
@@ -250,14 +246,6 @@ const loading = ref(false)
 const codeText = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const qaModalVisible = ref(false)
-
-// 最上段のテキストリンク(公開QA / ご意見箱)。ダーク系テーマではバー自体が暗くなり、
-// blue-600 だと背景と同系統に沈んで読みにくいので、明度を上げた青に切り替える。
-const textLinkClass = computed(() =>
-  theme.value === 'light'
-    ? 'text-blue-600 hover:text-blue-800'
-    : 'text-blue-300 hover:text-blue-200',
-)
 
 // ?qa=true 付きのURLで開かれたら公開QAを開く(QAへの直リンク用)。
 // 公開QAボタンと一緒に EventSelect から移してきた。

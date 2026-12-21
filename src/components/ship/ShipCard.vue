@@ -1,7 +1,6 @@
 <template>
   <div
-    class="p-2 border rounded shadow cursor-pointer transition-colors"
-    :class="cardClass"
+    class="p-2 border rounded shadow cursor-pointer transition-colors bg-panel text-panel-fg hover:bg-card-hover"
   >
     <img
       v-if="showBanner"
@@ -17,23 +16,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { Ship } from '@/types/interfaces'
-import { useTheme } from '@/composables/useTheme'
 
 const props = defineProps<{
   ship: Ship
   showBanner?: boolean
 }>()
-
-const { theme } = useTheme()
-
-const cardClass = computed(() => {
-  if (theme.value === 'dark' || theme.value === 'gradient') {
-    return 'hover:bg-gray-600 border-gray-600 text-gray-100 bg-gray-800'
-  }
-  return 'hover:bg-blue-50 border-gray-200 bg-white'
-})
 
 const showBanner = props.showBanner ?? true
 const baseUrl = import.meta.env.BASE_URL

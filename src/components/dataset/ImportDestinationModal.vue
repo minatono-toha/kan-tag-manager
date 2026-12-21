@@ -30,7 +30,7 @@
         <div class="border-t border-gray-200 my-1"></div>
         <button
           @click="$emit('cancel')"
-          class="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 border border-gray-300 rounded text-center transition-colors"
+          class="w-full py-2 bg-surface-muted hover:bg-gray-200 text-gray-600 border border-gray-300 rounded text-center transition-colors"
         >
           キャンセル
         </button>

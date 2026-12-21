@@ -20,7 +20,7 @@ export const QA_STATUS_NAMES: Record<number, string> = {
 }
 
 export const QA_STATUS_STYLES: Record<number, string> = {
-  1: 'bg-gray-100 text-gray-600',
+  1: 'bg-surface-muted text-gray-600',
   2: 'bg-yellow-100 text-yellow-700',
   3: 'bg-green-100 text-green-700',
   4: 'bg-blue-100 text-blue-700',

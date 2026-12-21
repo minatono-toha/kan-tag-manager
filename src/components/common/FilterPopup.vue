@@ -49,7 +49,7 @@
       <div class="flex items-center justify-between mt-2">
         <button
           @click="handleClear"
-          class="text-xs text-gray-500 hover:underline"
+          class="text-xs text-fg-muted hover:underline"
         >
           クリア
         </button>
@@ -90,7 +90,7 @@
         <div class="flex items-center justify-between mt-2">
           <button
             @click="handleClear"
-            class="text-xs text-gray-500 hover:underline"
+            class="text-xs text-fg-muted hover:underline"
           >
             クリア
           </button>
@@ -116,7 +116,7 @@
       <div class="flex items-center justify-between mt-2">
         <button
           @click="handleClear"
-          class="text-xs text-gray-500 hover:underline"
+          class="text-xs text-fg-muted hover:underline"
         >
           クリア
         </button>

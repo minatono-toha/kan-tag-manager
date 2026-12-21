@@ -29,11 +29,9 @@ const detectSystemTheme = (): Theme => {
   }
 }
 
-// main.css が body の theme-* クラスに依存している。dataset.theme は CSS 変数移行用。
+// 色は src/assets/theme.css が <html data-theme> ごとに CSS 変数で切り替える。
 const applyTheme = (newTheme: Theme) => {
   if (typeof document === 'undefined') return
-  document.body?.classList.remove('theme-light', 'theme-dark', 'theme-gradient')
-  document.body?.classList.add(`theme-${newTheme}`)
   document.documentElement.dataset.theme = newTheme
 }
 
@@ -68,7 +66,6 @@ export function __resetThemeForTest() {
   initialized = false
   theme.value = 'light'
   if (typeof document !== 'undefined') {
-    document.body?.classList.remove('theme-light', 'theme-dark', 'theme-gradient')
     delete document.documentElement.dataset.theme
   }
 }

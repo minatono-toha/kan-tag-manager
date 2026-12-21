@@ -1,11 +1,6 @@
 <template>
   <div
-    class="dataset-tabs-container border-b flex items-center px-4 pb-1 select-none transition-colors duration-300"
-    :class="[
-      theme === 'light' ? 'bg-gray-100 border-gray-300' :
-      theme === 'dark' ? 'bg-[#111827] border-gray-600' :
-      'bg-[rgba(30,58,138,0.8)] border-indigo-400/50'
-    ]"
+    class="dataset-tabs-container border-b flex items-center px-4 pb-1 select-none transition-colors duration-300 bg-tab-bar-bg border-tab-line"
   >
     <!-- Tabs List -->
     <div class="flex items-end overflow-x-auto w-full no-scrollbar">
@@ -14,16 +9,10 @@
         :key="ds.id"
         class="tab-item px-3 py-0.5 -ml-px rounded-b-md text-sm cursor-pointer border-b border-l border-r relative group flex items-center justify-between gap-2 transition-all duration-200"
         :class="[
-          theme === 'light' ? 'border-gray-300' :
-          theme === 'dark' ? 'border-gray-600' :
-          'border-indigo-400/50',
+          'border-tab-line',
           ds.id === datasetStore.activeDatasetId
-            ? (theme === 'light' ? 'bg-white font-medium z-10 -mt-[1px] border-t-white pt-1' :
-               theme === 'dark' ? 'bg-[#1f2937] font-medium z-10 -mt-[1px] border-t-[#1f2937] pt-1 text-white' :
-               'bg-[rgba(30,58,138,0.5)] font-medium z-10 -mt-[1px] border-t-[rgba(30,58,138,0.5)] pt-1 text-white')
-            : (theme === 'light' ? 'bg-gray-200 text-gray-600 hover:bg-gray-50' :
-               theme === 'dark' ? 'bg-gray-800/40 text-gray-400 hover:bg-gray-700/60' :
-               'bg-gray-800/40 text-gray-300 hover:bg-gray-700/60')
+            ? 'bg-surface font-medium z-10 -mt-[1px] border-t-surface pt-1 text-fg-strong'
+            : 'bg-tab-idle-bg text-tab-idle-fg hover:bg-tab-idle-hover'
         ]"
         @click="switchDataset(ds.id)"
       >
@@ -39,7 +28,7 @@
           v-else
           :ref="el => { if (el) editInputRefs[ds.id] = el as HTMLInputElement }"
           v-model="editingName"
-          class="flex-1 min-w-0 px-1 py-0 text-sm border border-blue-400 rounded outline-none bg-white text-gray-900"
+          class="flex-1 min-w-0 px-1 py-0 text-sm border border-blue-400 rounded outline-none bg-surface text-gray-900"
           @keydown.enter="saveEdit"
           @keydown.esc="cancelEdit"
           @blur="cancelEdit"
@@ -94,7 +83,6 @@
 
 <script setup lang="ts">
 import { onMounted, ref, computed, nextTick } from 'vue'
-import { useTheme } from '@/composables/useTheme'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
 import DatasetDeleteModal from './DatasetDeleteModal.vue'
@@ -107,7 +95,6 @@ interface Dataset {
   createdAt: number
 }
 
-const { theme } = useTheme()
 const datasetStore = useDatasetStore()
 const showNameModal = ref(false)
 const newDatasetName = ref('')

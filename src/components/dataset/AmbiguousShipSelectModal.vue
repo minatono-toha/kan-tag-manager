@@ -13,7 +13,7 @@
       <br />
       取り込む艦種を選択してください。
     </p>
-    <p v-if="prompt.total > 1" class="mt-3 text-xs text-gray-500">
+    <p v-if="prompt.total > 1" class="mt-3 text-xs text-fg-muted">
       {{ prompt.name }} は {{ prompt.total }} 隻あります（{{ prompt.index }} 隻目の選択）。
     </p>
 
@@ -31,7 +31,7 @@
         <div class="border-t border-gray-200 my-1"></div>
         <button
           @click="$emit('cancel')"
-          class="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 border border-gray-300 rounded text-center transition-colors"
+          class="w-full py-2 bg-surface-muted hover:bg-gray-200 text-gray-600 border border-gray-300 rounded text-center transition-colors"
         >
           取り込みをキャンセル
         </button>
