@@ -541,7 +541,8 @@ import FilterIcon from '@/components/common/FilterIcon.vue'
 import { useFilterPopupManager } from '@/composables/useFilterPopup'
 import { resolveTagId } from '@/utils/tagAssignment'
 import { parseTagFromTargetStage } from '@/utils/tagStage'
-import { uniqueAreasFromStages, parseStage } from '@/utils/stageUtils'
+import { useStageTagSelector } from '@/composables/useStageTagSelector'
+import { useTooltip } from '@/composables/useTooltip'
 import { contrastingTextColor } from '@/utils/color'
 import { GIMMICK_STAGE } from '@/utils/gimmickTags'
 
@@ -795,26 +796,8 @@ const handleTableKeydown = (event: KeyboardEvent) => {
 }
 
 // Custom Tooltip State
-const tooltipState = ref({
-  show: false,
-  content: '',
-  x: 0,
-  y: 0,
-})
-
-const handleMouseEnterWarning = (e: MouseEvent, content: string) => {
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  tooltipState.value = {
-    show: true,
-    content,
-    x: rect.left + rect.width / 2,
-    y: rect.top - 5, // Position just above the cell
-  }
-}
-
-const handleMouseLeaveWarning = () => {
-  tooltipState.value.show = false
-}
+const { state: tooltipState, show: handleMouseEnterWarning, hide: handleMouseLeaveWarning } =
+  useTooltip()
 
 // Stage Selector State
 const showStageSelectorPopup = ref(false)
@@ -826,8 +809,6 @@ const editingShipOrig = ref<number | null>(null)
 const editingShipIndex = ref<number>(0)
 const hoveredArea = ref<string | null>(null)
 const subMenuPosition = ref({ x: 0, y: 0 })
-const hoveredStage = ref<string | null>(null)
-const tagMenuPosition = ref({ x: 0, y: 0 })
 const activeStageCell = ref<HTMLElement | null>(null)
 
 // 割当先は海域名のみを表示する。旧バージョンの取り込みで保存された
@@ -1137,21 +1118,19 @@ const getTagCellColorStyle = (orig: number, shipIndex: number): CSSProperties =>
 // 3段構成: 1段目=エリア(E-1, E-2 ...) → 2段目=そのエリアのステージ(E-1-1 ...) → 3段目=札
 // 末尾の「ギミック用」だけは海域を持たないので 2段目に札が直接並ぶ。
 // 該当する札が無いイベントでも枠は出し、2段目に '-' を表示する。
-const uniqueAreas = computed(() => [
-  ...uniqueAreasFromStages(props.stageOptions),
-  GIMMICK_STAGE,
-])
-
-// eventmap に出てこない札(useTagManagement が擬似海域として詰めたもの)
-const gimmickTags = computed(() => props.stageTagMap[GIMMICK_STAGE] || [])
-
-// stageOptions は compareStages 順で渡ってくるため、絞り込むだけで並び順は保たれる
-const stagesForArea = (area: string) =>
-  props.stageOptions.filter((stage) => parseStage(stage).area === area)
-
-const getTagsForStage = (stage: string) => {
-  return props.stageTagMap[stage] || []
-}
+const {
+  hoveredStage,
+  tagMenuPosition,
+  uniqueAreas,
+  gimmickTags,
+  stagesForArea,
+  getTagsForStage,
+  hoverStage,
+  resetHover,
+} = useStageTagSelector({
+  stageOptions: () => props.stageOptions,
+  stageTagMap: () => props.stageTagMap,
+})
 
 const openStageSelector = (event: MouseEvent, ship: ExpandedShip) => {
   if (blockIfUnowned(ship)) return
@@ -1180,13 +1159,13 @@ const closeStageSelector = () => {
   editingShipOrig.value = null
   editingShipIndex.value = 0
   hoveredArea.value = null
-  hoveredStage.value = null
+  resetHover()
   activeStageCell.value = null
 }
 
 const handleAreaHover = (event: MouseEvent | KeyboardEvent, area: string) => {
   hoveredArea.value = area
-  hoveredStage.value = null // Reset lower level
+  resetHover() // Reset lower level
 
   // Position sub-menu next to the area item
   const target = event.currentTarget as HTMLElement
@@ -1202,17 +1181,7 @@ const handleAreaClick = (event: MouseEvent | KeyboardEvent, area: string) => {
   handleAreaHover(event, area)
 }
 
-const handleStageHover = (event: MouseEvent | KeyboardEvent, stage: string) => {
-  hoveredStage.value = stage
-
-  // Position tag-menu next to the stage item
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tagMenuPosition.value = {
-    x: rect.right - 5,
-    y: rect.top,
-  }
-}
+const handleStageHover = (event: MouseEvent | KeyboardEvent, stage: string) => hoverStage(event, stage)
 
 const applyTagSelection = (stage: string, tagName: string) => {
   // Find tagId

@@ -231,9 +231,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { Ship, TagManagement } from '@/types/interfaces'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { parseTagFromTargetStage } from '@/utils/tagStage'
+import { parseTagFromTargetStage, formatTargetStage } from '@/utils/tagStage'
 import { resolveTagId } from '@/utils/tagAssignment'
-import { uniqueAreasFromStages, parseStage } from '@/utils/stageUtils'
+import { parseStage } from '@/utils/stageUtils'
+import { useStageTagSelector } from '@/composables/useStageTagSelector'
 import { useTooltip } from '@/composables/useTooltip'
 import { contrastingTextColor } from '@/utils/color'
 import { GIMMICK_STAGE } from '@/utils/gimmickTags'
@@ -386,15 +387,22 @@ const showStagePopup = ref(false)
 const stagePopupPosition = ref({ x: 0, y: 0 })
 const stagePopupRef = ref<HTMLElement | null>(null)
 const selectedArea = ref<string | null>(null)
-const hoveredStage = ref<string | null>(null)
-const tagMenuPosition = ref({ x: 0, y: 0 })
 
-// 末尾の「ギミック用」は海域を持たず、押すと札が直接並ぶ。
-// 該当する札が無いイベントでもボタンは出し、中身は '-' を表示する。
-const uniqueAreas = computed(() => [...uniqueAreasFromStages(props.stageOptions), GIMMICK_STAGE])
-
-// eventmap に出てこない札(useTagManagement が擬似海域として詰めたもの)
-const gimmickTags = computed(() => props.stageTagMap[GIMMICK_STAGE] || [])
+const {
+  hoveredStage,
+  tagMenuPosition,
+  uniqueAreas,
+  gimmickTags,
+  stagesForArea,
+  getTagsForStage,
+  hoverStage,
+  resetHover,
+} = useStageTagSelector({
+  stageOptions: () => props.stageOptions,
+  stageTagMap: () => props.stageTagMap,
+  areaMatch: 'prefix',
+  tagMenuOffsetX: 5,
+})
 
 const currentStageArea = computed(() => {
   if (!tagData.value.targetStage) return null
@@ -403,21 +411,20 @@ const currentStageArea = computed(() => {
   return parseStage(stage).area
 })
 
-const stagesForSelectedArea = computed(() => {
-  if (!selectedArea.value) return []
-  return props.stageOptions.filter((stage) => stage.startsWith(selectedArea.value!))
-})
+const stagesForSelectedArea = computed(() =>
+  selectedArea.value ? stagesForArea(selectedArea.value) : [],
+)
 
 const closeStagePopup = () => {
   showStagePopup.value = false
   selectedArea.value = null
-  hoveredStage.value = null
+  resetHover()
 }
 
 const handleAreaClick = (event: MouseEvent, area: string) => {
   selectedArea.value = area
   showStagePopup.value = true
-  hoveredStage.value = null
+  resetHover()
 
   const rect = (event.target as HTMLElement).getBoundingClientRect()
   stagePopupPosition.value = {
@@ -435,21 +442,7 @@ const handleStageClick = (event: MouseEvent, stage: string) => {
   // Otherwise, wait for tag selection from hover menu
 }
 
-const handleStageHover = (event: MouseEvent, stage: string) => {
-  hoveredStage.value = stage
-
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-
-  tagMenuPosition.value = {
-    x: rect.right + 5,
-    y: rect.top,
-  }
-}
-
-const getTagsForStage = (stage: string) => {
-  return props.stageTagMap[stage] || []
-}
+const handleStageHover = (event: MouseEvent, stage: string) => hoverStage(event, stage)
 
 const applyStageSelection = (stage: string, tagId: number = 0) => {
   if (tagData.value.assigned && tagData.value.targetStage !== stage) {
@@ -477,7 +470,7 @@ const applyTagSelection = (stage: string, tagName: string) => {
   const tagEntry = Object.values(props.tagMap).find((t) => t.tagName === tagName)
   const tagId = tagEntry?.tagId || 0
 
-  const value = `${stage} (${tagName})`
+  const value = formatTargetStage(stage, tagName)
   if (tagData.value.assigned && tagData.value.targetStage !== value) {
     pendingAction.value = () => executeTagSelection(stage, tagName, tagId)
     showConfirmDialog.value = true
@@ -488,7 +481,7 @@ const applyTagSelection = (stage: string, tagName: string) => {
 }
 
 const executeTagSelection = (stage: string, tagName: string, tagId: number) => {
-  const value = `${stage} (${tagName})`
+  const value = formatTargetStage(stage, tagName)
   const updated: TagManagement = {
     ...tagData.value,
     targetStage: value,
@@ -552,7 +545,7 @@ const handleClickOutside = (event: MouseEvent) => {
   if ((event.target as HTMLElement).closest('.modal-tag-management button')) return
   showStagePopup.value = false
   selectedArea.value = null
-  hoveredStage.value = null
+  resetHover()
 }
 
 // Esc キーでステージ選択ポップアップを閉じる。capture フェーズで処理し、
