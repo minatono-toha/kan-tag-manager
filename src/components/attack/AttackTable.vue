@@ -1,9 +1,9 @@
 <template>
-  <div>
-    <!-- ヘッダ行は縦スクロールしないヘッダ帯へ送る。3表のヘッダが同じ flex 行に並ぶので
-         高さがブラウザ側で自動的に揃い、実測して配り直す必要がない。
-         送り先が無いとき(単体テスト等)はその場に描画する。 -->
-    <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
+  <!-- 見出し部と本体部は別々のルート(フラグメント)。App の grid が別の行のセルに置く。
+       見出し部の上のタイトル・操作ボタンは head スロットで受ける。 -->
+  <div class="table-head-cell flex flex-col">
+    <slot name="head" />
+    <div class="mt-auto">
       <!-- ヘッダは内容に合わせて自動で幅が決まる。ここで決まった列幅を本体へ渡す。 -->
       <table class="sp-attack-table sp-attack-table--header text-sm" ref="headerTableRef">
         <thead :style="headerStyle">
@@ -133,8 +133,10 @@
           </template>
         </thead>
       </table>
-    </Teleport>
+    </div>
+  </div>
 
+  <div class="table-body-cell">
     <div v-if="loading">読み込み中...</div>
     <div v-else>
       <!-- 本体の列幅はヘッダから受け取る(本体のセルは必ず小数点2桁の数値なので、
@@ -249,12 +251,10 @@ const props = withDefaults(defineProps<{
   filteredUniqueOrigs: ExpandedShip[]
   selectedEventId: number
   // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
-  headerTarget?: string | null
   // 親が持つ並べ替え・全展開の状態。変わったらこの表の状態をそれに合わせる。
   sortMode?: AttackSortMode
   allExpanded?: boolean
 }>(), {
-  headerTarget: null,
   sortMode: 'area',
   allExpanded: false,
 })

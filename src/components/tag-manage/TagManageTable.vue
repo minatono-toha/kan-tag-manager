@@ -1,9 +1,9 @@
 <template>
-  <div>
-    <!-- ヘッダ行は縦スクロールしないヘッダ帯へ送る。3表のヘッダが同じ flex 行に並ぶので
-         高さがブラウザ側で自動的に揃い、実測して配り直す必要がない。
-         送り先が無いとき(単体テスト等)はその場に描画する。 -->
-    <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
+  <!-- 見出し部と本体部は別々のルート(フラグメント)。App の grid が別の行のセルに置く。
+       見出し部の上のタイトル・操作ボタンは head スロットで受ける。 -->
+  <div class="table-head-cell flex flex-col">
+    <slot name="head" />
+    <div class="mt-auto">
       <table class="tag-manage-table text-sm" :style="tableStyle">
         <TableColgroup :widths="columnWidths" />
         <thead>
@@ -98,8 +98,10 @@
         </tr>
         </thead>
       </table>
-    </Teleport>
+    </div>
+  </div>
 
+  <div class="table-body-cell">
     <div v-if="loading" class="p-4">読み込み中...</div>
     <table v-else class="tag-manage-table text-sm" :style="tableStyle">
       <TableColgroup :widths="columnWidths" />
@@ -553,8 +555,7 @@ const props = withDefaults(
     selectedEventId: number | null
     loading?: boolean
     // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
-    headerTarget?: string | null
-    tagManagementData: Map<string, TagManagement>
+      tagManagementData: Map<string, TagManagement>
     stageOptions: string[]
     stageTagMap: Record<string, { tagId: number; tagName: string; tagColor: string }[]>
     tagMap: Record<number, { tagId: number; tagName: string; tagColor: string }>
@@ -564,8 +565,7 @@ const props = withDefaults(
   }>(),
   {
     showComment: false,
-    headerTarget: null,
-  },
+    },
 )
 
 const emit = defineEmits<{

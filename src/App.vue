@@ -57,107 +57,25 @@
       </div>
     </div>
 
-    <!-- 表のタイトル・操作・ヘッダ行の帯。
-         縦スクロール領域の外に置いてあるので、スクロールしても常に見えている。
-         3表のヘッダは同じ flex 行に並ぶため高さがブラウザ側で自動的に揃い、
-         実測して配り直す必要がない(＝本体の開始位置が必ず一致する)。
-         横方向だけ本体のスクロールに追従させる。 -->
-    <div class="table-head-band flex-none px-1" ref="headBandRef">
-      <div
-        class="head-band-inner tables-row w-fit min-w-full"
-        ref="headBandInnerRef"
-        :style="{ fontSize: `${scaleFactor * 100}%` }"
-      >
-        <!-- 札管理（左側） -->
-        <div class="tag-manage-container flex-none flex flex-col" :style="tagManageColumnStyle">
-          <TableTitle title="制御札管理" type="tag" />
-          <div class="p-1 pb-0">
-            <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
-              <button
-                @click="tagManageShowComment = !tagManageShowComment"
-                class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
-              >
-                {{ tagManageShowComment ? 'コメント欄非表示' : 'コメント欄表示' }}
-              </button>
-            </div>
-          </div>
-          <div class="mt-auto" :id="headerSlotIds.tagManage"></div>
-        </div>
-
-        <!-- 艦船一覧（中央） -->
-        <div class="list-container flex flex-col flex-none" :style="shipListColumnStyle">
-          <TableTitle title="艦船情報" type="ship" />
-          <div class="p-1 pb-0">
-            <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
-              <button
-                @click="shipListDisplayMode = (shipListDisplayMode === 'detail' ? 'nameOnly' : 'detail')"
-                class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
-              >
-                {{ shipListDisplayMode === 'detail' ? '艦名のみ' : '詳細表示' }}
-              </button>
-              <button
-                @click="showUnownedShips = !showUnownedShips"
-                class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
-              >
-                {{ showUnownedShips ? '未所持艦を表示しない' : '未所持艦を表示する' }}
-              </button>
-            </div>
-          </div>
-          <div class="mt-auto" :id="headerSlotIds.shipList"></div>
-        </div>
-
-        <!-- 特攻情報（右側） -->
-        <div class="attack-container flex-1 flex flex-col">
-          <TableTitle v-if="selectedEventId" title="海域特攻情報" type="attack" />
-          <div v-if="selectedEventId" class="p-1 pb-0">
-            <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
-              <button
-                @click="ui.toggleAttackSortMode"
-                class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
-              >
-                {{ attackSortByMode === 'area' ? '札で並べ替え' : '海域で並べ替え' }}
-              </button>
-              <button
-                @click="ui.toggleAttackAllExpanded"
-                class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
-              >
-                {{ attackIsAllExpanded ? '全格納' : '全展開' }}
-              </button>
-              <a
-                :href="attackSource.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="attack-source ml-auto pl-4 text-xs text-fg-muted hover:text-link underline whitespace-nowrap"
-              >
-                {{ attackSourceLabel }}
-              </a>
-            </div>
-          </div>
-          <div class="mt-auto" :id="headerSlotIds.attack"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- メインコンテンツ：表本体だけをここで縦スクロールさせる -->
+    <!-- 3表を1つの grid に置き、縦横ともこの1つのスクロール領域で動かす。
+         1行目: タイトル・操作・見出し(position: sticky で上端に固定。高さは grid が最大に揃える)
+         2行目: 表本体
+         各表コンポーネントは見出し部と本体部の2ルートを返し、列ごとの display: contents の
+         ラッパーで包んで grid の同じ列・別の行に置く。 -->
     <div
       class="main-scroll-container flex-1 overflow-y-auto overflow-x-auto px-1 pb-1"
-      ref="scrollRef"
-      @scroll="onScroll"
       :style="{ fontSize: `${scaleFactor * 100}%` }"
     >
       <!-- 動的幅拡張と最下部固定のためのラッパー -->
       <div class="flex flex-col min-h-full w-fit min-w-full">
-        <div class="main-content tables-row flex-1 min-h-[calc(100%-60px)]">
-          <div
-            class="tag-manage-container flex-none flex flex-col"
-            :style="tagManageColumnStyle"
-          >
+        <div class="tables-grid flex-1 min-h-[calc(100%-60px)]" :style="tablesGridStyle">
+          <!-- 札管理（左側） -->
+          <div class="table-col table-col-1">
             <TagManageTable
               :ships="finalShips"
               :sourceShips="shipsToDisplay"
               :selectedEventId="selectedEventId"
               :loading="loading"
-              :header-target="headerSlotSelectors.tagManage"
               :tagManagementData="tagManagementData"
               :stageOptions="stageOptions"
               :stageTagMap="stageTagMap"
@@ -165,47 +83,111 @@
               :updateTagManagement="updateTagManagement"
               :showComment="tagManageShowComment"
               @filter-change="handleTagFilterChange"
-            />
+            >
+              <template #head>
+                <TableTitle title="制御札管理" type="tag" />
+                <div class="p-1 pb-0">
+                  <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
+                    <button
+                      @click="tagManageShowComment = !tagManageShowComment"
+                      class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
+                    >
+                      {{ tagManageShowComment ? 'コメント欄非表示' : 'コメント欄表示' }}
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </TagManageTable>
           </div>
 
-          <!-- 表は内容幅にする(flex-1 で引き伸ばすと列に不要な余白が入る)。余った幅は特攻表が使う。 -->
-          <div class="list-container flex flex-col flex-none" :style="shipListColumnStyle">
+          <!-- 艦船一覧（中央）。表は内容幅にする(引き伸ばすと列に不要な余白が入る)。余った幅は特攻表が使う。 -->
+          <div class="table-col table-col-2">
             <ShipListTable
               :ships="finalShips"
               :loading="loading"
-              :header-target="headerSlotSelectors.shipList"
               :hasFiltersSelected="selectedFilterIds.length > 0"
               :displayMode="shipListDisplayMode"
-               :show-unowned-ships="showUnownedShips"
-               :selectedEventId="selectedEventId"
+              :show-unowned-ships="showUnownedShips"
+              :selectedEventId="selectedEventId"
               :tagManagementData="tagManagementData"
               :all-ships="allShips"
-               :variant-map="shipVariantMap"
-               :source-ships="expandedShips"
-               @update-variant="handleSafeUpdateVariant"
+              :variant-map="shipVariantMap"
+              :source-ships="expandedShips"
+              @update-variant="handleSafeUpdateVariant"
               @select="openModal"
               @filter-change="handleSafeShipFilterChange"
               @increment-ship="incrementShipCount"
               @decrement-ship="decrementShipCount"
-            />
+            >
+              <template #head>
+                <TableTitle title="艦船情報" type="ship" />
+                <div class="p-1 pb-0">
+                  <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
+                    <button
+                      @click="shipListDisplayMode = (shipListDisplayMode === 'detail' ? 'nameOnly' : 'detail')"
+                      class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
+                    >
+                      {{ shipListDisplayMode === 'detail' ? '艦名のみ' : '詳細表示' }}
+                    </button>
+                    <button
+                      @click="showUnownedShips = !showUnownedShips"
+                      class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
+                    >
+                      {{ showUnownedShips ? '未所持艦を表示しない' : '未所持艦を表示する' }}
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </ShipListTable>
           </div>
 
-          <div class="attack-container flex-1 flex flex-col">
+          <!-- 特攻情報（右側） -->
+          <div class="table-col table-col-3">
             <AttackTable
               v-if="selectedEventId"
               :filteredUniqueOrigs="intersectedShips"
               :selectedEventId="selectedEventId!"
-              :header-target="headerSlotSelectors.attack"
               :sort-mode="attackSortByMode"
               :all-expanded="attackIsAllExpanded"
               @update-sorted-ships="handleSortedShipsUpdate"
               @loading="handleLoading"
               @update-sort-mode="(mode: AttackSortMode) => (attackSortByMode = mode)"
               @update-is-all-expanded="(expanded: boolean) => (attackIsAllExpanded = expanded)"
-            />
-            <div v-else class="p-4 text-center text-fg-muted">
-              イベントを選択してください
-            </div>
+            >
+              <template #head>
+                <TableTitle title="海域特攻情報" type="attack" />
+                <div class="p-1 pb-0">
+                  <div class="flex items-center mb-1 flex-nowrap" style="min-height: 44px;">
+                    <button
+                      @click="ui.toggleAttackSortMode"
+                      class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap mr-2"
+                    >
+                      {{ attackSortByMode === 'area' ? '札で並べ替え' : '海域で並べ替え' }}
+                    </button>
+                    <button
+                      @click="ui.toggleAttackAllExpanded"
+                      class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm whitespace-nowrap"
+                    >
+                      {{ attackIsAllExpanded ? '全格納' : '全展開' }}
+                    </button>
+                    <a
+                      :href="attackSource.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="attack-source ml-auto pl-4 text-xs text-fg-muted hover:text-link underline whitespace-nowrap"
+                    >
+                      {{ attackSourceLabel }}
+                    </a>
+                  </div>
+                </div>
+              </template>
+            </AttackTable>
+            <template v-else>
+              <div class="table-head-cell"></div>
+              <div class="table-body-cell p-4 text-center text-fg-muted">
+                イベントを選択してください
+              </div>
+            </template>
           </div>
         </div>
 
@@ -277,7 +259,6 @@ import { hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
 import { useUiStore } from '@/stores/uiStore'
 import { useTagStore } from '@/stores/tagStore'
 import { useMasterDataStatus } from '@/composables/useMasterDataStatus'
-import { HEADER_SLOT_IDS, headerSlotSelector } from '@/constants/tableHeaderSlots'
 import { tagManageTableWidth } from '@/constants/tagManageColumns'
 import { shipListTableWidth, SHOW_LIBRARY_ID } from '@/constants/shipListColumns'
 import { ATTACK_SOURCE, ATTACK_SOURCE_LABEL } from '@/constants/attackSource'
@@ -317,7 +298,6 @@ const shipVariantMap = computed(() => {
 const modalShips = ref<Ship[]>([])
 const modalVisible = ref(false)
 const modalShipIndex = ref<number>(0)
-const scrollRef = ref<HTMLElement | null>(null)
 
 const sortedShipsFromAttackTable = ref<ExpandedShip[]>([])
 const loading = ref(false)
@@ -486,15 +466,6 @@ const handleSafeShipFilterChange = (filtered: ExpandedShip[], isActive: boolean,
   }
 }
 
-// ヘッダ帯は縦スクロールしないので、横方向だけ本体に追従させる。
-// scrollLeft ではなく transform で動かすので、帯側の内容幅が本体と1pxずれても破綻しない。
-const headBandRef = ref<HTMLElement | null>(null)
-const headBandInnerRef = ref<HTMLElement | null>(null)
-const syncHeadBandScroll = (scrollLeft: number) => {
-  if (!headBandInnerRef.value) return
-  headBandInnerRef.value.style.transform = `translateX(${-scrollLeft}px)`
-}
-
 const handleLoading = (isLoading: boolean) => {
   loading.value = isLoading
 }
@@ -564,12 +535,6 @@ const handleVariantSelectFromModal = async (orig: number, variantId: number) => 
   }
 }
 
-const onScroll = () => {
-  if (scrollRef.value) {
-    syncHeadBandScroll(scrollRef.value.scrollLeft)
-  }
-}
-
 // Handle window resize (includes zoom changes)
 const handleResize = () => {
   // Calculate scale factor based on window width
@@ -604,26 +569,16 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
 })
 // テンプレートから参照する定数
-const headerSlotIds = HEADER_SLOT_IDS
-const headerSlotSelectors = {
-  tagManage: headerSlotSelector('tagManage'),
-  shipList: headerSlotSelector('shipList'),
-  attack: headerSlotSelector('attack'),
-}
 const attackSource = ATTACK_SOURCE
 const attackSourceLabel = ATTACK_SOURCE_LABEL
 
-// ヘッダ帯と表本体は別々の要素なので、列の幅が1pxでも違うと横位置がずれる。
-// どちらの列にも表と同じ幅定義から算出した同じ値を与える(数値の二重管理をしない)。
-// 幅は表に合わせて固定する。タイトルやボタンが表より広くても列を広げない
-// (広がると本体側の列とずれるため。ボタンは折り返して収める)。
-const tagManageColumnStyle = computed(() => {
-  const w = `${tagManageTableWidth(tagManageShowComment.value)}px`
-  return { width: w, minWidth: w }
-})
-const shipListColumnStyle = computed(() => {
-  const w = `${shipListTableWidth(shipListDisplayMode.value, SHOW_LIBRARY_ID)}px`
-  return { width: w, minWidth: w }
+// 列幅は表と同じ幅定義から算出する(数値の二重管理をしない)。幅は表に合わせて固定する。
+// タイトルやボタンが表より広くても列を広げない(ボタンは折り返して収める)。
+// 特攻表の列は残りの幅を使う。
+const tablesGridStyle = computed(() => {
+  const tag = `${tagManageTableWidth(tagManageShowComment.value)}px`
+  const ship = `${shipListTableWidth(shipListDisplayMode.value, SHOW_LIBRARY_ID)}px`
+  return { gridTemplateColumns: `${tag} ${ship} minmax(min-content, 1fr)` }
 })
 
 const finalShips = computed(() => {
@@ -656,49 +611,42 @@ const isModalShipUnowned = computed(() => {
 <style>
 @import '@/assets/zoom-responsive.css';
 
-/* ヘッダ帯と表本体は別々の要素なので、列の並びが少しでも違うと横位置がずれる。
-   両方がこの1つの定義を使うことで、間隔と折り返しの指定が食い違わないようにする。 */
-.tables-row {
-  display: flex;
-  gap: 20px;
-  flex-wrap: nowrap; /* Prevent wrapping - always horizontal */
+/* 3表を並べる grid。列幅は :style(tablesGridStyle)で与える。行は 1行目=見出し、2行目=本体。
+   列のラッパーは display: contents なので、表の見出し部・本体部が grid の直接の子として置かれる。 */
+.tables-grid {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  column-gap: 20px;
 }
 
-/* 列幅は表に合わせて固定してあるので、タイトル行のボタンが収まらない場合は
-   ボタン側を折り返す(列を広げると本体側の列と横位置がずれる)。 */
-.head-band-inner .flex-nowrap {
-  flex-wrap: wrap;
+.table-col {
+  display: contents;
 }
 
-/* 表のタイトル・操作・ヘッダ行の帯。縦スクロール領域の外にあるので常に見えている。
-   本体の横スクロールには transform で追従する(はみ出しは overflow で隠す)。 */
-.table-head-band {
-  overflow: hidden;
+.table-col-1 > :is(.table-head-cell, .table-body-cell) { grid-column: 1; }
+.table-col-2 > :is(.table-head-cell, .table-body-cell) { grid-column: 2; }
+.table-col-3 > :is(.table-head-cell, .table-body-cell) { grid-column: 3; }
+/* 特攻表の列は残りの幅を使う。内容幅を下限にし(列が内容より狭くならない)、最小でも 400px。 */
+.table-col-3 > :is(.table-head-cell, .table-body-cell) { min-width: 400px; }
+.table-col > .table-head-cell { grid-row: 1; }
+.table-col > .table-body-cell { grid-row: 2; }
+
+/* 1行目(タイトル・操作・見出し)は縦スクロールしても上端に残す。高さは grid が最も高いものに揃える。
+   列幅は表に合わせて固定してあるので、タイトル行のボタンが収まらない場合はボタン側を折り返す。 */
+.table-head-cell {
+  position: sticky;
+  top: 0;
+  z-index: 55;
   background: var(--page-bg, #fff);
 }
 
-.head-band-inner {
-  flex-wrap: nowrap;
-  will-change: transform;
+/* タイトルの注釈ポップアップ(.popup-container)が開いている間は、隣の列の見出しより前に出す */
+.table-head-cell:has(.popup-container) {
+  z-index: 65;
 }
 
-/* 各列のヘッダ行を列の下端に寄せる。帯の高さは最も高いヘッダで決まり、
-   3表のヘッダの下端＝表本体の開始位置が必ず一致する。 */
-.head-band-inner > div {
-  min-height: 100%;
-}
-
-/* .tag-manage-container の min-width は tagManageColumns の列幅定義から算出して
-   :style で与える(ここに数値を書くと表側の列幅とずれる) */
-
-/* 列幅は内容に合わせて決まる(セルは nowrap)。ここで下限を作ると余白になるため min-width は置かない。 */
-.list-container {
-  min-width: 160px;
-}
-
-.attack-container {
-  flex: 1;
-  min-width: 400px; /* Minimum width for attack table */
+.table-head-cell .flex-nowrap {
+  flex-wrap: wrap;
 }
 
 /* 出典名には簡体字専用の字(运/贴/备/档)が混ざる。日本語フォントがこれらを持たないため
