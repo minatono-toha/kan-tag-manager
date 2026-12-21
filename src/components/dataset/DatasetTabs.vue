@@ -152,8 +152,8 @@ const openAddModal = () => {
 
 // Creating a new dataset automatically switches to it.
 // We can reuse handleSwitchLogic or call store directly.
-const handleCreateDataset = (name: string) => {
-  const id = datasetStore.addDataset(name)
+const handleCreateDataset = async (name: string) => {
+  const id = await datasetStore.addDataset(name)
   showNameModal.value = false
   // Auto switch
   switchDataset(id)
@@ -186,13 +186,14 @@ const startEditing = (ds: Dataset) => {
   })
 }
 
-const saveEdit = () => {
-  if (!editingDatasetId.value) return
+const saveEdit = async () => {
+  const id = editingDatasetId.value
+  if (!id) return
   const name = editingName.value.trim()
-  if (name && name !== datasetStore.datasets.find(d => d.id === editingDatasetId.value)?.name) {
-    datasetStore.renameDataset(editingDatasetId.value, name)
-  }
   editingDatasetId.value = null
+  if (name && name !== datasetStore.datasets.find(d => d.id === id)?.name) {
+    await datasetStore.renameDataset(id, name)
+  }
 }
 
 const cancelEdit = () => {

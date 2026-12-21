@@ -1,89 +1,164 @@
-import { openDB, type IDBPDatabase, deleteDB } from 'idb'
+import { openDB, type IDBPDatabase } from 'idb'
 import type { TagManagement, UserShip } from '@/types/interfaces'
+import {
+  DB_NAME,
+  DB_VERSION,
+  META_ACTIVE_DATASET,
+  type DatasetRecord,
+  type KanTagDB,
+  type StoredTagManagement,
+  type StoredUserShip,
+} from './indexedDBSchema'
+import { FALLBACK_DATASET_ID, migrateFromV1 } from './legacyMigration'
 
-const DEFAULT_DB_NAME = 'KanTagManagerDB'
-const TAG_STORE_NAME = 'tagManagement'
-const USER_SHIP_STORE_NAME = 'userShips'
-const DB_VERSION = 7 // v7: Normalized schema with userShips
+// Ver.2.0 のブラウザ内保存。全データセットを 1 つの DB('KanTagManager-v2')に入れ、
+// 各レコードに datasetId を持たせる。Ver.1.0 の DB / localStorage には書き込まない(読むだけ。legacyMigration.ts)。
 
-let dbPromise: Promise<IDBPDatabase> | null = null
+type DB = IDBPDatabase<KanTagDB>
 
-// Get current active database name from localStorage
-export function getActiveDBName(): string {
-  return localStorage.getItem('kan-tag-active-db') || DEFAULT_DB_NAME
-}
-
-export function setActiveDBName(name: string) {
-  localStorage.setItem('kan-tag-active-db', name)
-}
+let dbPromise: Promise<DB> | null = null
+// 使用中のデータセット ID。initDB() が meta から読み込み、setActiveDatasetId() が更新する。
+let activeDatasetId: string | null = null
 
 export async function resetDBConnection() {
-  if (dbPromise) {
-    const db = await dbPromise
-    db.close()
-    dbPromise = null
+  const pending = dbPromise
+  dbPromise = null
+  activeDatasetId = null
+  if (pending) {
+    try {
+      const db = await pending
+      db.close()
+    } catch {
+      // 開けていなければ閉じるものも無い
+    }
   }
 }
 
-export async function initDB(): Promise<IDBPDatabase> {
+// 使用中データセットが無い(メタが無い/指すデータセットが消えている)場合に補正し、その ID を返す。
+// データセットが 1 つも無ければ既定のデータセットを作る。
+async function ensureActiveDataset(db: DB): Promise<string> {
+  const tx = db.transaction(['datasets', 'meta'], 'readwrite')
+  let all = await tx.objectStore('datasets').getAll()
+  if (all.length === 0) {
+    const fallback: DatasetRecord = { id: FALLBACK_DATASET_ID, name: 'Default', createdAt: Date.now() }
+    await tx.objectStore('datasets').put(fallback)
+    all = [fallback]
+  }
+  const stored = (await tx.objectStore('meta').get(META_ACTIVE_DATASET))?.value
+  let active = typeof stored === 'string' && all.some((d) => d.id === stored) ? stored : ''
+  if (!active) {
+    active = [...all].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))[0].id
+    await tx.objectStore('meta').put({ key: META_ACTIVE_DATASET, value: active })
+  }
+  await tx.done
+  return active
+}
+
+// DB を開き、v1 からの移行(初回のみ)と使用中データセットの確定まで済ませて返す。
+// すべての読み書きはこれを経由するので、移行が終わる前に他の読み込みが始まることはない。
+export async function initDB(): Promise<DB> {
   if (dbPromise) return dbPromise
 
-  const dbName = getActiveDBName()
+  const promise = (async () => {
+    const db = await openDB<KanTagDB>(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        db.createObjectStore('datasets', { keyPath: 'id' })
 
-  dbPromise = openDB(dbName, DB_VERSION, {
-    upgrade(db, oldVersion) {
-      // v7: Normalize DB. Consolidated shipOwnership and shipVariant into userShips.
-      // User requested NO MIGRATION, just reset/init.
-      if (oldVersion < 7) {
-        // Delete deprecated stores
-        const deprecatedStores = ['shipOwnership', 'shipVariant', 'externalMetadata']
-        deprecatedStores.forEach(name => {
-          if (db.objectStoreNames.contains(name)) {
-            db.deleteObjectStore(name)
-          }
+        const ships = db.createObjectStore('userShips', {
+          keyPath: ['datasetId', 'orig', 'shipIndex'],
         })
+        ships.createIndex('datasetId', 'datasetId', { unique: false })
 
-        // Create new userShips store
-        if (!db.objectStoreNames.contains(USER_SHIP_STORE_NAME)) {
-           db.createObjectStore(USER_SHIP_STORE_NAME, { keyPath: 'id' })
-           // Indexes if needed?
-        }
-      }
+        const tags = db.createObjectStore('tagManagement', {
+          keyPath: ['datasetId', 'eventId', 'orig', 'shipIndex'],
+        })
+        tags.createIndex('datasetId', 'datasetId', { unique: false })
+        tags.createIndex('datasetId_eventId', ['datasetId', 'eventId'], { unique: false })
 
-      // Ensure tagManagement exists (v6 logic preserved but streamlined)
-      if (!db.objectStoreNames.contains(TAG_STORE_NAME)) {
-         const tagStore = db.createObjectStore(TAG_STORE_NAME, { keyPath: 'id' })
-         tagStore.createIndex('eventId', 'eventId', { unique: false })
-         tagStore.createIndex('eventId_orig_shipIndex', ['eventId', 'orig', 'shipIndex'], { unique: true })
-      }
-    },
-    blocked() {
-      console.warn('IndexedDB upgrade blocked by another tab.')
-      alert('他のタブで古いバージョンのサイトが開かれています。すべてのタブを閉じてからリロードしてください。')
-    },
-    blocking() {
-      console.warn('IndexedDB upgrade blocking another tab.')
-      dbPromise?.then(db => db.close()) // Close connection to allow upgrade
-      dbPromise = null
-    },
-    terminated() {
-      console.error('IndexedDB connection terminated unexpectedly.')
-      dbPromise = null
+        db.createObjectStore('meta', { keyPath: 'key' })
+      },
+      blocked() {
+        console.warn('IndexedDB open blocked by another tab.')
+      },
+      blocking() {
+        // 将来のバージョンアップを妨げないよう、接続を閉じる。
+        console.warn('IndexedDB upgrade is waiting for this tab; closing the connection.')
+        const pending = dbPromise
+        dbPromise = null
+        activeDatasetId = null
+        pending?.then((d) => d.close()).catch(() => undefined)
+      },
+      terminated() {
+        console.error('IndexedDB connection terminated unexpectedly.')
+        dbPromise = null
+        activeDatasetId = null
+      },
+    })
+
+    try {
+      await migrateFromV1(db)
+    } catch (e) {
+      // 移行に失敗しても起動は続ける(完了記録は付かないので、次回起動でやり直す)。
+      console.error('Migration from v1 failed; continuing with the default dataset', e)
     }
+    activeDatasetId = await ensureActiveDataset(db)
+    return db
+  })()
+
+  dbPromise = promise
+  promise.catch(() => {
+    if (dbPromise === promise) dbPromise = null
   })
-
-  return dbPromise
+  return promise
 }
 
-export async function deleteDatabase(dbName: string): Promise<void> {
-  await deleteDB(dbName)
+// ===== Dataset functions =====
+
+export async function getActiveDatasetId(): Promise<string> {
+  await initDB()
+  if (!activeDatasetId) throw new Error('active dataset is not resolved')
+  return activeDatasetId
 }
 
-// ===== User Ship Functions (New V7) =====
-
-function generateUserShipId(orig: number, shipIndex: number): string {
-  return `${orig}_${shipIndex}`
+export async function setActiveDatasetId(id: string): Promise<void> {
+  const db = await initDB()
+  const tx = db.transaction(['datasets', 'meta'], 'readwrite')
+  if (!(await tx.objectStore('datasets').get(id))) {
+    tx.abort()
+    await tx.done.catch(() => undefined)
+    throw new Error(`dataset not found: ${id}`)
+  }
+  await tx.objectStore('meta').put({ key: META_ACTIVE_DATASET, value: id })
+  await tx.done
+  activeDatasetId = id
 }
+
+export async function listDatasets(): Promise<DatasetRecord[]> {
+  const db = await initDB()
+  const all = await db.getAll('datasets')
+  return all.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+}
+
+export async function putDataset(record: DatasetRecord): Promise<void> {
+  const db = await initDB()
+  await db.put('datasets', record)
+}
+
+// データセットの行と、そのデータセットの艦・札の行だけを消す(他のデータセットには触れない)。
+export async function deleteDatasetData(id: string): Promise<void> {
+  const db = await initDB()
+  const tx = db.transaction(['datasets', 'userShips', 'tagManagement'], 'readwrite')
+  const shipKeys = await tx.objectStore('userShips').index('datasetId').getAllKeys(id)
+  const tagKeys = await tx.objectStore('tagManagement').index('datasetId').getAllKeys(id)
+  await Promise.all([
+    tx.objectStore('datasets').delete(id),
+    ...shipKeys.map((k) => tx.objectStore('userShips').delete(k)),
+    ...tagKeys.map((k) => tx.objectStore('tagManagement').delete(k)),
+  ])
+  await tx.done
+}
+
+// ===== 共通 =====
 
 // 呼び出し元は Vue の reactive な Map(userShipMap 等)から取り出した値をスプレッドして渡すことがある。
 // スプレッドは浅いコピーのため、st/exp/sp のような配列プロパティは reactive Proxy のまま残る。
@@ -92,115 +167,136 @@ function generateUserShipId(orig: number, shipIndex: number): string {
 // ネストした配列の Proxy も含めて剥がせる(このストアのデータは数値・配列のみで往復による欠損は無い)。
 const toPlain = <T>(data: T): T => JSON.parse(JSON.stringify(data))
 
+// 旧形式の id(`${orig}_${shipIndex}` 等)は v2 ではキーから導けるので保存しない。
+function toStoredShip(data: UserShip, datasetId: string): StoredUserShip {
+  const plain = toPlain(data)
+  delete plain.id
+  return { ...plain, datasetId }
+}
+
+function toStoredTag(data: TagManagement, datasetId: string): StoredTagManagement {
+  const plain = toPlain(data)
+  delete plain.id
+  return { ...plain, datasetId }
+}
+
+// 呼び出し元には datasetId を見せない(従来の UserShip / TagManagement と同じ形で返す)。
+function toShip({ datasetId: _datasetId, ...rest }: StoredUserShip): UserShip {
+  void _datasetId
+  return rest
+}
+
+function toTag({ datasetId: _datasetId, ...rest }: StoredTagManagement): TagManagement {
+  void _datasetId
+  return rest
+}
+
+// ===== User Ship Functions =====
+
 export async function saveUserShip(data: UserShip): Promise<void> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const dataWithId = {
-    ...toPlain(data),
-    id: generateUserShipId(data.orig, data.shipIndex)
-  }
-  await db.put(USER_SHIP_STORE_NAME, dataWithId)
+  await db.put('userShips', toStoredShip(data, datasetId))
 }
 
 export async function getUserShip(orig: number, shipIndex: number): Promise<UserShip | null> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const id = generateUserShipId(orig, shipIndex)
-  const result = await db.get(USER_SHIP_STORE_NAME, id)
-  return result || null
+  const result = await db.get('userShips', [datasetId, orig, shipIndex])
+  return result ? toShip(result) : null
 }
 
 export async function getAllUserShips(): Promise<UserShip[]> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  return await db.getAll(USER_SHIP_STORE_NAME)
+  return (await db.getAllFromIndex('userShips', 'datasetId', datasetId)).map(toShip)
 }
 
 export async function deleteUserShip(orig: number, shipIndex: number): Promise<void> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const id = generateUserShipId(orig, shipIndex)
-  await db.delete(USER_SHIP_STORE_NAME, id)
+  await db.delete('userShips', [datasetId, orig, shipIndex])
 }
-
 
 // ===== Tag Management Functions =====
 
-function generateTagId(eventId: number, orig: number, shipIndex: number): string {
-  return `${eventId}_${orig}_${shipIndex}`
-}
-
 export async function saveTagManagement(data: TagManagement): Promise<void> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const dataWithId = {
-    ...toPlain(data),
-    id: generateTagId(data.eventId, data.orig, data.shipIndex)
-  }
-  await db.put(TAG_STORE_NAME, dataWithId)
+  await db.put('tagManagement', toStoredTag(data, datasetId))
 }
 
 export async function getTagManagement(
   eventId: number,
   orig: number,
-  shipIndex: number
+  shipIndex: number,
 ): Promise<TagManagement | null> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const id = generateTagId(eventId, orig, shipIndex)
-  const result = await db.get(TAG_STORE_NAME, id)
-  return result || null
+  const result = await db.get('tagManagement', [datasetId, eventId, orig, shipIndex])
+  return result ? toTag(result) : null
 }
 
 export async function getTagManagementForShip(
   eventId: number,
-  orig: number
+  orig: number,
 ): Promise<TagManagement[]> {
-  const db = await initDB()
-  const eventRecords = await db.getAllFromIndex(TAG_STORE_NAME, 'eventId', eventId)
-  return eventRecords.filter((record) => record.orig === orig)
+  const records = await getAllTagManagementForEvent(eventId)
+  return records.filter((record) => record.orig === orig)
 }
 
 export async function saveUserShipsBulk(items: UserShip[]): Promise<void> {
   if (items.length === 0) return
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const tx = db.transaction(USER_SHIP_STORE_NAME, 'readwrite')
-  await Promise.all(
-    items.map((data) =>
-      tx.store.put({ ...toPlain(data), id: generateUserShipId(data.orig, data.shipIndex) })
-    )
-  )
+  const tx = db.transaction('userShips', 'readwrite')
+  await Promise.all(items.map((data) => tx.store.put(toStoredShip(data, datasetId))))
   await tx.done
 }
 
 export async function saveTagManagementBulk(items: TagManagement[]): Promise<void> {
   if (items.length === 0) return
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const tx = db.transaction(TAG_STORE_NAME, 'readwrite')
+  const tx = db.transaction('tagManagement', 'readwrite')
+  await Promise.all(items.map((data) => tx.store.put(toStoredTag(data, datasetId))))
+  await tx.done
+}
+
+// 使用中のデータセットの、指定したストアの行だけを消す。
+export async function clearStores(stores: ('tagManagement' | 'userShips')[]): Promise<void> {
+  const datasetId = await getActiveDatasetId()
+  const db = await initDB()
+  const tx = db.transaction(stores, 'readwrite')
   await Promise.all(
-    items.map((data) =>
-      tx.store.put({ ...toPlain(data), id: generateTagId(data.eventId, data.orig, data.shipIndex) })
-    )
+    stores.map(async (name) => {
+      const store = tx.objectStore(name)
+      const keys = await store.index('datasetId').getAllKeys(datasetId)
+      await Promise.all(keys.map((k) => store.delete(k)))
+    }),
   )
   await tx.done
 }
 
-export async function clearStores(stores: ('tagManagement' | 'userShips')[]): Promise<void> {
-  const db = await initDB()
-  await Promise.all(stores.map((s) => db.clear(s)))
-}
-
 export async function getAllTagManagementForEvent(eventId: number): Promise<TagManagement[]> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  return await db.getAllFromIndex(TAG_STORE_NAME, 'eventId', eventId)
+  const records = await db.getAllFromIndex('tagManagement', 'datasetId_eventId', [datasetId, eventId])
+  return records.map(toTag)
 }
 
 export async function getAllTagManagement(): Promise<TagManagement[]> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  return await db.getAll(TAG_STORE_NAME)
+  return (await db.getAllFromIndex('tagManagement', 'datasetId', datasetId)).map(toTag)
 }
-
 
 export async function deleteTagManagement(
   eventId: number,
   orig: number,
-  shipIndex: number
+  shipIndex: number,
 ): Promise<void> {
+  const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const id = generateTagId(eventId, orig, shipIndex)
-  await db.delete(TAG_STORE_NAME, id)
+  await db.delete('tagManagement', [datasetId, eventId, orig, shipIndex])
 }

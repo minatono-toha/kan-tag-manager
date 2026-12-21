@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
-  setActiveDBName,
-  getActiveDBName,
-  resetDBConnection,
-  getAllTagManagementForEvent,
-  deleteDatabase,
+  getActiveDatasetId,
+  setActiveDatasetId,
+  listDatasets,
+  putDataset,
+  deleteDatasetData,
   initDB,
+  getAllTagManagementForEvent,
   getAllUserShips,
   saveUserShipsBulk,
   saveTagManagementBulk,
@@ -32,8 +33,6 @@ interface Dataset {
   createdAt: number
 }
 
-const STORAGE_KEY_DATASETS = 'kan-tag-datasets'
-
 type FleetTagDef = { tagId: number; tagName: string }
 
 export interface ImportFleetOptions {
@@ -52,99 +51,60 @@ export const useDatasetStore = defineStore('dataset', () => {
   const datasets = ref<Dataset[]>([])
   const activeDatasetId = ref<string>('')
 
-  const loadDatasets = () => {
-    const stored = localStorage.getItem(STORAGE_KEY_DATASETS)
-    let restored: Dataset[] | null = null
-    if (stored) {
-      // 値が壊れていてもアプリが起動不能にならないようにする
-      try {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          restored = parsed
-        }
-      } catch (e) {
-        console.error('datasetStore: Failed to parse stored dataset list, resetting', e)
-      }
+  // v1 からの移行を含む DB の初期化を待ってから、データセット一覧と使用中のデータセットを読み込む。
+  const loadDatasets = async () => {
+    try {
+      await initDB()
+      datasets.value = await listDatasets()
+      activeDatasetId.value = await getActiveDatasetId()
+    } catch (e) {
+      console.error('datasetStore: Failed to load datasets', e)
     }
-    if (restored) {
-      datasets.value = restored
-    } else {
-      const defaultDs = { id: 'KanTagManagerDB', name: 'Default', createdAt: Date.now() }
-      datasets.value = [defaultDs]
-      localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets.value))
-    }
-
-    const currentDB = getActiveDBName()
-    if (!datasets.value.find((d) => d.id === currentDB)) {
-      const newDs = { id: currentDB, name: 'Imported/Legacy', createdAt: Date.now() }
-      datasets.value.push(newDs)
-      localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets.value))
-    }
-    activeDatasetId.value = currentDB
   }
 
-  const saveDatasetsList = () => {
-    localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets.value))
-  }
-
-  const addDataset = (name: string, idOverride?: string) => {
-    const id = idOverride || `KanTagManagerDB_${Date.now()}`
+  const addDataset = async (name: string): Promise<string> => {
+    const id = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
     const newDs = { id, name, createdAt: Date.now() }
+    await putDataset(newDs)
     datasets.value.push(newDs)
-    saveDatasetsList()
     return id
   }
 
   // Returns true when the caller should reload the page (active dataset changed).
+  // 消すのは v2 DB 内の該当データセットの行だけ(v1 の DB には触れない)。
   const deleteDataset = async (id: string): Promise<boolean> => {
     if (datasets.value.length <= 1) return false
 
     const isActive = id === activeDatasetId.value
-
-    if (isActive) {
-      const fallback = datasets.value.find((d) => d.id !== id)
-      if (!fallback) {
-        console.error('datasetStore: No fallback dataset found')
-        return false
-      }
-
-      try {
-        await resetDBConnection()
-        setActiveDBName(fallback.id)
-        await deleteDatabase(id)
-        datasets.value = datasets.value.filter((d) => d.id !== id)
-        saveDatasetsList()
-        return true
-      } catch (e) {
-        console.error('datasetStore: Error deleting active dataset:', e)
-        datasets.value = datasets.value.filter((d) => d.id !== id)
-        saveDatasetsList()
-        return true
-      }
+    const fallback = datasets.value.find((d) => d.id !== id)
+    if (!fallback) {
+      console.error('datasetStore: No fallback dataset found')
+      return false
     }
 
     try {
-      await deleteDatabase(id)
+      // 使用中を消す場合は先に切り替えておく(途中で失敗しても使用中が存在しない状態にならない)。
+      if (isActive) await setActiveDatasetId(fallback.id)
+      await deleteDatasetData(id)
       datasets.value = datasets.value.filter((d) => d.id !== id)
-      saveDatasetsList()
+      return isActive
     } catch (e) {
-      console.error('datasetStore: Error deleting inactive dataset:', e)
+      console.error('datasetStore: Error deleting dataset:', e)
+      return false
     }
-    return false
   }
 
-  // Switches DB and asks the caller to reload to reset all stores.
+  // Switches the active dataset and asks the caller to reload to reset all stores.
   const switchDataset = async (id: string): Promise<void> => {
-    await resetDBConnection()
-    setActiveDBName(id)
+    await setActiveDatasetId(id)
     activeDatasetId.value = id
   }
 
-  const renameDataset = (id: string, newName: string) => {
+  const renameDataset = async (id: string, newName: string) => {
     const ds = datasets.value.find((d) => d.id === id)
     if (ds) {
+      await putDataset({ ...ds, name: newName })
       ds.name = newName
-      saveDatasetsList()
     }
   }
 
@@ -160,14 +120,11 @@ export const useDatasetStore = defineStore('dataset', () => {
     } = options
     const parsed = parseFleetAnalysisJSON(fileContent)
 
-    const originalDB = getActiveDBName()
-    const newId = mode === 'new' ? addDataset(newDatasetName) : originalDB
+    const originalId = await getActiveDatasetId()
+    const newId = mode === 'new' ? await addDataset(newDatasetName) : originalId
 
     try {
-      await resetDBConnection()
-      setActiveDBName(newId)
-
-      await initDB()
+      await setActiveDatasetId(newId)
       if (mode === 'overwrite') {
         await clearStores(['tagManagement', 'userShips'])
       }
@@ -244,12 +201,10 @@ export const useDatasetStore = defineStore('dataset', () => {
       await Promise.all([saveUserShipsBulk(userShipBatch), saveTagManagementBulk(tagBatch)])
     } catch (e) {
       console.error('Import failed', e)
-      await resetDBConnection()
-      setActiveDBName(originalDB)
+      await setActiveDatasetId(originalId)
       if (mode === 'new') {
-        await deleteDatabase(newId)
+        await deleteDatasetData(newId)
         datasets.value = datasets.value.filter((d) => d.id !== newId)
-        saveDatasetsList()
       }
       throw e
     }
@@ -378,12 +333,9 @@ export const useDatasetStore = defineStore('dataset', () => {
     let targetDBId = activeDatasetId.value
     if (mode === 'new') {
       const name = newDatasetName || `CSV Import ${new Date().toLocaleString()}`
-      targetDBId = addDataset(name)
-      await resetDBConnection()
-      setActiveDBName(targetDBId)
-      await initDB()
+      targetDBId = await addDataset(name)
+      await setActiveDatasetId(targetDBId)
     } else {
-      await initDB()
       await clearStores(['userShips', 'tagManagement'])
     }
 
