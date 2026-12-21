@@ -14,9 +14,10 @@ vi.mock('@/utils/indexedDB', () => ({
   getAllTagManagementForEvent: vi.fn(async () => []),
   initDB: vi.fn(async () => undefined),
   getAllUserShips: vi.fn(async () => []),
-  saveUserShipsBulk: (...args: unknown[]) => saveUserShipsBulk(...args),
-  saveTagManagementBulk: vi.fn(),
-  clearStores: (...args: unknown[]) => clearStores(...args),
+  replaceDatasetData: (_id: string, data: { userShips?: unknown[] }, stores: unknown[]) => {
+    clearStores(stores)
+    return saveUserShipsBulk(data.userShips)
+  },
 }))
 
 import { useDatasetStore } from './datasetStore'

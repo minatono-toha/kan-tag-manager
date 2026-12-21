@@ -122,6 +122,17 @@ describe('datasetStore (v2 DB)', () => {
     expect((await getAllUserShips()).map((s) => s.lv)).toEqual([50])
   })
 
+  it('壊れた取り込みコードは DB に触れず、新規のデータセットも作らない', async () => {
+    const store = useDatasetStore()
+    await store.loadDatasets()
+    await saveUserShip(SHIP)
+    const bad = { ...importOptions('new'), fileContent: '[{"id":1}]' }
+    await expect(store.importDataset(bad)).rejects.toThrow('必須の項目')
+    await expect(store.importDataset({ ...bad, mode: 'overwrite' })).rejects.toThrow()
+    expect(store.datasets).toHaveLength(1)
+    expect(await getAllUserShips()).toHaveLength(1)
+  })
+
   it('CSV 取り込み(新規)で艦が入り、v1 の DB はデータセット削除でも消えない', async () => {
     await createV1Db('KanTagManagerDB', { version: 7, userShips: [{ id: '20_0', ...SHIP }], tags: [] })
     localStorage.setItem('kan-tag-datasets', JSON.stringify([{ id: 'KanTagManagerDB', name: 'Default', createdAt: 1 }]))

@@ -229,6 +229,7 @@ import { loadEventTagDefs } from '@/composables/useTagManagement'
 import type { EventTagDefs } from '@/composables/useTagManagement'
 import { useTooltip } from '@/composables/useTooltip'
 import { readFileAsText } from '@/utils/textEncodingDetect'
+import { ImportValidationError } from '@/utils/jsonUtils'
 import type { AmbiguousShipPrompt } from '@/utils/ambiguousShips'
 import ImportDestinationModal from './ImportDestinationModal.vue'
 import ImportResultModal from './ImportResultModal.vue'
@@ -468,7 +469,10 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
     }
   } catch (error) {
     console.error('Import Failed:', error)
-    showAlert('エラー', 'インポートに失敗しました')
+    showAlert(
+      'エラー',
+      error instanceof ImportValidationError ? error.message : 'インポートに失敗しました',
+    )
   } finally {
     // 途中で失敗しても艦種選択のモーダルが残らないようにする
     if (ambiguousPrompt.value) answerAmbiguous(null)

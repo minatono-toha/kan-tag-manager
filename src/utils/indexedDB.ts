@@ -40,7 +40,11 @@ async function ensureActiveDataset(db: DB): Promise<string> {
   const tx = db.transaction(['datasets', 'meta'], 'readwrite')
   let all = await tx.objectStore('datasets').getAll()
   if (all.length === 0) {
-    const fallback: DatasetRecord = { id: FALLBACK_DATASET_ID, name: 'Default', createdAt: Date.now() }
+    const fallback: DatasetRecord = {
+      id: FALLBACK_DATASET_ID,
+      name: 'Default',
+      createdAt: Date.now(),
+    }
     await tx.objectStore('datasets').put(fallback)
     all = [fallback]
   }
@@ -245,43 +249,80 @@ export async function getTagManagementForShip(
   return records.filter((record) => record.orig === orig)
 }
 
-export async function saveUserShipsBulk(items: UserShip[]): Promise<void> {
-  if (items.length === 0) return
-  const datasetId = await getActiveDatasetId()
-  const db = await initDB()
-  const tx = db.transaction('userShips', 'readwrite')
-  await Promise.all(items.map((data) => tx.store.put(toStoredShip(data, datasetId))))
-  await tx.done
+type ReplaceableStore = 'tagManagement' | 'userShips'
+
+export interface ReplaceDatasetOptions {
+  // 指定すると、同じトランザクションでこのデータセットを作る(書き込みに失敗すれば作られない)。
+  createDataset?: DatasetRecord
+  // true なら、同じトランザクションで使用中のデータセットをこの ID に切り替える。
+  activate?: boolean
 }
 
-export async function saveTagManagementBulk(items: TagManagement[]): Promise<void> {
-  if (items.length === 0) return
-  const datasetId = await getActiveDatasetId()
+// 指定したデータセットの `stores` の行をすべて消し、`data` の行を書く。
+// 削除・書き込み(・データセット作成・使用中の切替)を 1 つの readwrite トランザクションで行うので、
+// 途中で失敗すれば abort され、元のデータはそのまま残る。他のデータセットには触れない。
+export async function replaceDatasetData(
+  datasetId: string,
+  data: { userShips?: UserShip[]; tagManagement?: TagManagement[] },
+  stores: ReplaceableStore[],
+  options: ReplaceDatasetOptions = {},
+): Promise<void> {
   const db = await initDB()
-  const tx = db.transaction('tagManagement', 'readwrite')
-  await Promise.all(items.map((data) => tx.store.put(toStoredTag(data, datasetId))))
-  await tx.done
-}
+  const tables = new Set<ReplaceableStore>(stores)
+  if (data.userShips) tables.add('userShips')
+  if (data.tagManagement) tables.add('tagManagement')
+  const names: ('datasets' | 'meta' | ReplaceableStore)[] = [...tables]
+  if (options.createDataset) names.push('datasets')
+  if (options.activate) names.push('meta')
 
-// 使用中のデータセットの、指定したストアの行だけを消す。
-export async function clearStores(stores: ('tagManagement' | 'userShips')[]): Promise<void> {
-  const datasetId = await getActiveDatasetId()
-  const db = await initDB()
-  const tx = db.transaction(stores, 'readwrite')
-  await Promise.all(
-    stores.map(async (name) => {
+  // 複製(toPlain)はトランザクションを開く前に済ませる。ここで失敗しても何も変わらない。
+  const ships = (data.userShips ?? []).map((d) => toStoredShip(d, datasetId))
+  const tags = (data.tagManagement ?? []).map((d) => toStoredTag(d, datasetId))
+
+  const tx = db.transaction(names, 'readwrite')
+  // abort() 後の tx.done の拒否は下で扱うので、未処理の拒否にしない。
+  const done = tx.done.catch(() => undefined)
+  // abort で拒否される個々のリクエストが未処理の拒否にならないよう、すべて控えておく。
+  const pending: Promise<unknown>[] = []
+  const track = <T>(p: Promise<T>): Promise<T> => {
+    pending.push(p)
+    return p
+  }
+  try {
+    if (options.createDataset) await tx.objectStore('datasets').put(options.createDataset)
+    for (const name of tables) {
       const store = tx.objectStore(name)
       const keys = await store.index('datasetId').getAllKeys(datasetId)
-      await Promise.all(keys.map((k) => store.delete(k)))
-    }),
-  )
+      await Promise.all(keys.map((k) => track(store.delete(k))))
+    }
+    await Promise.all([
+      ...ships.map((r) => track(tx.objectStore('userShips').put(r))),
+      ...tags.map((r) => track(tx.objectStore('tagManagement').put(r))),
+    ])
+    if (options.activate) {
+      await tx.objectStore('meta').put({ key: META_ACTIVE_DATASET, value: datasetId })
+    }
+  } catch (e) {
+    try {
+      tx.abort()
+    } catch {
+      // すでに終了している
+    }
+    await Promise.allSettled(pending)
+    await done
+    throw e
+  }
   await tx.done
+  if (options.activate) activeDatasetId = datasetId
 }
 
 export async function getAllTagManagementForEvent(eventId: number): Promise<TagManagement[]> {
   const datasetId = await getActiveDatasetId()
   const db = await initDB()
-  const records = await db.getAllFromIndex('tagManagement', 'datasetId_eventId', [datasetId, eventId])
+  const records = await db.getAllFromIndex('tagManagement', 'datasetId_eventId', [
+    datasetId,
+    eventId,
+  ])
   return records.map(toTag)
 }
 

@@ -9,9 +9,7 @@ import {
   initDB,
   getAllTagManagementForEvent,
   getAllUserShips,
-  saveUserShipsBulk,
-  saveTagManagementBulk,
-  clearStores,
+  replaceDatasetData,
 } from '@/utils/indexedDB'
 import type { TagManagement, Ship, UserShip } from '@/types/interfaces'
 import {
@@ -62,9 +60,15 @@ export const useDatasetStore = defineStore('dataset', () => {
     }
   }
 
+  const newDatasetRecord = (name: string): Dataset => ({
+    id: `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    createdAt: Date.now(),
+  })
+
   const addDataset = async (name: string): Promise<string> => {
-    const id = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
-    const newDs = { id, name, createdAt: Date.now() }
+    const newDs = newDatasetRecord(name)
+    const id = newDs.id
     await putDataset(newDs)
     datasets.value.push(newDs)
     return id
@@ -118,96 +122,91 @@ export const useDatasetStore = defineStore('dataset', () => {
       stageOptions,
       mode,
     } = options
+    // 検証に失敗したら DB には何も触れない。
     const parsed = parseFleetAnalysisJSON(fileContent)
 
     const originalId = await getActiveDatasetId()
-    const newId = mode === 'new' ? await addDataset(newDatasetName) : originalId
+    const newDataset: Dataset | null = mode === 'new' ? newDatasetRecord(newDatasetName) : null
+    const targetId = newDataset ? newDataset.id : originalId
 
-    try {
-      await setActiveDatasetId(newId)
-      if (mode === 'overwrite') {
-        await clearStores(['tagManagement', 'userShips'])
-      }
+    // 艦隊分析コードの ship_id(bannerId)→ グルーピングID(spGroupId) 対応。
+    const bannerToOrig = new Map<number, number>()
+    for (const s of allShips) {
+      if (s.bannerId) bannerToOrig.set(s.bannerId, s.spGroupId)
+    }
 
-      // 艦隊分析コードの ship_id(bannerId)→ グルーピングID(spGroupId) 対応。
-      const bannerToOrig = new Map<number, number>()
-      for (const s of allShips) {
-        if (s.bannerId) bannerToOrig.set(s.bannerId, s.spGroupId)
-      }
+    const globalIndexMap = new Map<number, number>()
+    const userShipBatch: UserShip[] = []
+    const tagBatch: TagManagement[] = []
 
-      const globalIndexMap = new Map<number, number>()
-      const userShipBatch: UserShip[] = []
-      const tagBatch: TagManagement[] = []
+    for (const p of parsed) {
+      const orig = bannerToOrig.get(p.ship_id)
+      if (!orig) continue
 
-      for (const p of parsed) {
-        const orig = bannerToOrig.get(p.ship_id)
-        if (!orig) continue
+      const currentIndex = globalIndexMap.get(orig) || 0
+      globalIndexMap.set(orig, currentIndex + 1)
 
-        const currentIndex = globalIndexMap.get(orig) || 0
-        globalIndexMap.set(orig, currentIndex + 1)
+      userShipBatch.push({
+        uniqueId: p.id,
+        orig,
+        shipIndex: currentIndex,
+        variantId: p.ship_id,
+        lv: p.lv,
+        st: p.st,
+        exp: p.exp,
+        ex: p.ex,
+        sp: p.sp,
+      })
 
-        userShipBatch.push({
-          uniqueId: p.id,
+      if (selectedEventId) {
+        let foundStage = ''
+
+        // 本アプリが出力したコードには割当先の海域が入っているので、それを優先する。
+        // 同じ札が複数の海域で使われるため、札からの推測では最初の海域になってしまう。
+        if (p.ktm_stage) {
+          const tag = stageTagMap[p.ktm_stage]?.find((t) => t.tagId === p.area)
+          if (tag) {
+            foundStage = p.ktm_stage
+          } else if (p.area === 0 && stageOptions.includes(p.ktm_stage)) {
+            // 札を選ばずに海域だけ決めていた場合。
+            foundStage = p.ktm_stage
+          }
+        }
+
+        // 海域が特定できなければ(ゲーム由来のコードなど)従来どおり札から推測する。
+        if (!foundStage) {
+          for (const [stage, tags] of Object.entries(stageTagMap)) {
+            if (tags.some((t) => t.tagId === p.area)) {
+              foundStage = stage
+              break
+            }
+          }
+        }
+
+        tagBatch.push({
+          eventId: selectedEventId,
           orig,
           shipIndex: currentIndex,
-          variantId: p.ship_id,
-          lv: p.lv,
-          st: p.st,
-          exp: p.exp,
-          ex: p.ex,
-          sp: p.sp,
+          // ゲーム由来のコードには ktm_assigned が無いので、その場合は札あり=割当済みとみなす。
+          assigned: p.ktm_assigned ?? p.area > 0,
+          // 手動割当と同じく海域名のみを保持する(札は tagId で持つ)。
+          targetStage: foundStage,
+          tagId: p.area,
+          preserve: false,
+          comment: '',
         })
-
-        if (selectedEventId) {
-          let foundStage = ''
-
-          // 本アプリが出力したコードには割当先の海域が入っているので、それを優先する。
-          // 同じ札が複数の海域で使われるため、札からの推測では最初の海域になってしまう。
-          if (p.ktm_stage) {
-            const tag = stageTagMap[p.ktm_stage]?.find((t) => t.tagId === p.area)
-            if (tag) {
-              foundStage = p.ktm_stage
-            } else if (p.area === 0 && stageOptions.includes(p.ktm_stage)) {
-              // 札を選ばずに海域だけ決めていた場合。
-              foundStage = p.ktm_stage
-            }
-          }
-
-          // 海域が特定できなければ(ゲーム由来のコードなど)従来どおり札から推測する。
-          if (!foundStage) {
-            for (const [stage, tags] of Object.entries(stageTagMap)) {
-              if (tags.some((t) => t.tagId === p.area)) {
-                foundStage = stage
-                break
-              }
-            }
-          }
-
-          tagBatch.push({
-            eventId: selectedEventId,
-            orig,
-            shipIndex: currentIndex,
-            // ゲーム由来のコードには ktm_assigned が無いので、その場合は札あり=割当済みとみなす。
-            assigned: p.ktm_assigned ?? p.area > 0,
-            // 手動割当と同じく海域名のみを保持する(札は tagId で持つ)。
-            targetStage: foundStage,
-            tagId: p.area,
-            preserve: false,
-            comment: '',
-          })
-        }
       }
-
-      await Promise.all([saveUserShipsBulk(userShipBatch), saveTagManagementBulk(tagBatch)])
-    } catch (e) {
-      console.error('Import failed', e)
-      await setActiveDatasetId(originalId)
-      if (mode === 'new') {
-        await deleteDatasetData(newId)
-        datasets.value = datasets.value.filter((d) => d.id !== newId)
-      }
-      throw e
     }
+
+    // 削除・書き込み(新規ならデータセット作成と使用中の切替も)を 1 トランザクションで行う。
+    // 失敗すれば全体が巻き戻り、元のデータも、中途半端なデータセットも残らない。
+    await replaceDatasetData(
+      targetId,
+      { userShips: userShipBatch, tagManagement: tagBatch },
+      ['userShips', 'tagManagement'],
+      newDataset ? { createDataset: newDataset, activate: true } : undefined,
+    )
+    if (newDataset) datasets.value.push(newDataset)
   }
 
   const exportDataset = async (_allShips: Ship[], selectedEventId: number) => {
@@ -330,15 +329,6 @@ export const useDatasetStore = defineStore('dataset', () => {
     const excluded: string[] = []
     unmatchedCounts.forEach((count, name) => excluded.push(`${name} (${count}隻)`))
 
-    let targetDBId = activeDatasetId.value
-    if (mode === 'new') {
-      const name = newDatasetName || `CSV Import ${new Date().toLocaleString()}`
-      targetDBId = await addDataset(name)
-      await setActiveDatasetId(targetDBId)
-    } else {
-      await clearStores(['userShips', 'tagManagement'])
-    }
-
     const batch: UserShip[] = []
     for (const [orig, variants] of shipVariantsByOrig) {
       for (let i = 0; i < variants.length; i++) {
@@ -354,7 +344,24 @@ export const useDatasetStore = defineStore('dataset', () => {
         })
       }
     }
-    await saveUserShipsBulk(batch)
+
+    // 削除・書き込み(新規ならデータセット作成も)を 1 トランザクションで行う。
+    if (mode === 'new') {
+      const name = newDatasetName || `CSV Import ${new Date().toLocaleString()}`
+      const newDataset = newDatasetRecord(name)
+      await replaceDatasetData(
+        newDataset.id,
+        { userShips: batch },
+        ['userShips', 'tagManagement'],
+        { createDataset: newDataset, activate: true },
+      )
+      datasets.value.push(newDataset)
+    } else {
+      await replaceDatasetData(await getActiveDatasetId(), { userShips: batch }, [
+        'userShips',
+        'tagManagement',
+      ])
+    }
 
     return { success: successCount, excluded }
   }

@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export interface FleetAnalysisShip {
   id: number // Unique ID (not used in our app)
   ship_id: number // Banner ID (equivalent to libraryId? No, it's bannerId which maps to ship master)
@@ -21,25 +23,39 @@ export function generateFleetAnalysisJSON(ships: FleetAnalysisShip[]): string {
   return JSON.stringify(ships)
 }
 
-const isNumberArray = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n))
+// 取り込みコードの検証エラー。message はそのまま利用者に見せてよい日本語。
+export class ImportValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ImportValidationError'
+  }
+}
 
-// 取り込んだJSONが艦隊分析形式として妥当かを最低限検証する
-function isFleetAnalysisShip(v: unknown): v is FleetAnalysisShip {
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
-  const o = v as Record<string, unknown>
-  return (
-    (o.ktm_assigned === undefined || typeof o.ktm_assigned === 'boolean') &&
-    (o.ktm_stage === undefined || typeof o.ktm_stage === 'string') &&
-    typeof o.ship_id === 'number' &&
-    typeof o.lv === 'number' &&
-    typeof o.area === 'number' &&
-    typeof o.ex === 'number' &&
-    typeof o.id === 'number' &&
-    isNumberArray(o.st) &&
-    isNumberArray(o.exp) &&
-    isNumberArray(o.sp)
-  )
+// 取り込むのは「艦隊分析コード」(ゲーム/外部ツールが出力する形式)で、本アプリ独自の ktm_* だけが拡張。
+// 従来のパーサが受け付けていた範囲に合わせて緩めに書く(未知のキーは無視、数値の型は従来どおり number のみ)。
+const numberArray = z.array(z.number())
+
+const fleetAnalysisShipSchema = z.object({
+  id: z.number(),
+  ship_id: z.number(),
+  lv: z.number(),
+  st: numberArray,
+  exp: numberArray,
+  area: z.number(),
+  ex: z.number(),
+  sp: numberArray,
+  ktm_assigned: z.boolean().optional(),
+  ktm_stage: z.string().optional(),
+})
+
+function describeIssue(issue: z.core.$ZodIssue, parsed: unknown[]): string {
+  const [index, field] = issue.path
+  if (typeof index !== 'number') return 'データの形式が正しくありません。'
+  const where = `${index + 1} 隻目`
+  if (typeof field !== 'string') return `${where}のデータがオブジェクトではありません。`
+  const entry = parsed[index] as Record<string, unknown>
+  if (entry[field] === undefined) return `${where}に必須の項目 "${field}" がありません。`
+  return `${where}の項目 "${field}" の値の型が正しくありません。`
 }
 
 export function parseFleetAnalysisJSON(json: string): FleetAnalysisShip[] {
@@ -48,16 +64,22 @@ export function parseFleetAnalysisJSON(json: string): FleetAnalysisShip[] {
     parsed = JSON.parse(json)
   } catch (e) {
     console.error('Failed to parse JSON', e)
-    throw new Error('Invalid JSON format')
+    throw new ImportValidationError(
+      'JSON として読み込めません。艦隊分析コードを最初から最後までコピーできているか確認してください。',
+    )
   }
 
   if (!Array.isArray(parsed)) {
-    throw new Error('Invalid JSON format: expected an array')
+    throw new ImportValidationError(
+      '艦隊分析コードの形式が正しくありません(艦の配列ではありません)。',
+    )
   }
-  const invalidIndex = parsed.findIndex((entry) => !isFleetAnalysisShip(entry))
-  if (invalidIndex !== -1) {
-    console.error('Invalid fleet analysis entry at index', invalidIndex, parsed[invalidIndex])
-    throw new Error('Invalid JSON format: unexpected data structure')
+  const result = z.array(fleetAnalysisShipSchema).safeParse(parsed)
+  if (!result.success) {
+    console.error('Invalid fleet analysis code', result.error.issues)
+    throw new ImportValidationError(
+      `艦隊分析コードの形式が正しくありません。${describeIssue(result.error.issues[0], parsed)}`,
+    )
   }
-  return parsed
+  return result.data
 }
