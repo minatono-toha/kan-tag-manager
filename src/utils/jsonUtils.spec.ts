@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { parseFleetAnalysisJSON, ImportValidationError, type FleetAnalysisShip } from './jsonUtils'
+import { ImportValidationError, type FleetAnalysisShip } from './jsonUtils'
+import { parseFleetAnalysisJSON } from './fleetAnalysisParser'
 
 const baseShip: FleetAnalysisShip = {
   id: 1,

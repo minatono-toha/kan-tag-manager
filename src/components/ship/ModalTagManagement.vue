@@ -400,7 +400,6 @@ const {
 } = useStageTagSelector({
   stageOptions: () => props.stageOptions,
   stageTagMap: () => props.stageTagMap,
-  areaMatch: 'prefix',
   tagMenuOffsetX: 5,
 })
 

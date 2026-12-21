@@ -14,7 +14,6 @@ import {
 import type { TagManagement, Ship, UserShip } from '@/types/interfaces'
 import {
   generateFleetAnalysisJSON,
-  parseFleetAnalysisJSON,
   type FleetAnalysisShip,
 } from '@/utils/jsonUtils'
 import type { ImportMode } from '@/types/ui'
@@ -123,6 +122,7 @@ export const useDatasetStore = defineStore('dataset', () => {
       mode,
     } = options
     // 検証に失敗したら DB には何も触れない。
+    const { parseFleetAnalysisJSON } = await import('@/utils/fleetAnalysisParser')
     const parsed = parseFleetAnalysisJSON(fileContent)
 
     const originalId = await getActiveDatasetId()
