@@ -6,22 +6,29 @@ import type { EventInfo } from '@/types/interfaces'
 const events = ref<EventInfo[]>([])
 const loading = ref(false)
 const loaded = ref(false)
+let inflight: Promise<void> | null = null
 
 export function useEvents() {
 
   const fetchEvents = async (force = false) => {
     if (!force && loaded.value) return
+    // 同時に呼ばれたら1回の読み込みにまとめる(呼んだ順に完了処理が走る)
+    if (inflight) return inflight
 
     loading.value = true
-    try {
-      events.value = (await loadMaster('eventinfo')) as EventInfo[]
-      loaded.value = true
-    } catch (error) {
-      console.error('Failed to fetch events:', error)
-      throw error
-    } finally {
-      loading.value = false
-    }
+    inflight = (async () => {
+      try {
+        events.value = (await loadMaster('eventinfo')) as EventInfo[]
+        loaded.value = true
+      } catch (error) {
+        console.error('Failed to fetch events:', error)
+        throw error
+      } finally {
+        loading.value = false
+        inflight = null
+      }
+    })()
+    return inflight
   }
 
   const sortedEvents = computed(() => {

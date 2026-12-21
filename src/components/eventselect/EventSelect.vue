@@ -214,13 +214,14 @@ const handleFetchEvents = async () => {
     return
   }
   // 最大のeventIdを自動的にセット
-  if (events.value.length > 0 && !localSelectedEventId.value) {
+  // URL で指定されたイベント(useUrlState が設定)を優先するため、ストアの値で判定する
+  if (events.value.length > 0 && !ui.selectedEventId) {
     const maxEventId = Math.max(...events.value.map((event) => event.eventId))
     localSelectedEventId.value = maxEventId
     ui.selectedEventId = maxEventId
-  } else if (events.value.length > 0 && localSelectedEventId.value) {
-       // Ensure localSelectedEventId is valid
-       if (!events.value.find(e => e.eventId === localSelectedEventId.value)) {
+  } else if (events.value.length > 0 && ui.selectedEventId) {
+       // Ensure the selected event is valid
+       if (!events.value.find(e => e.eventId === ui.selectedEventId)) {
             // If invalid, reset to max
             const maxEventId = Math.max(...events.value.map((event) => event.eventId))
             localSelectedEventId.value = maxEventId

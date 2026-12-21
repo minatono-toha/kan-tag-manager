@@ -272,6 +272,7 @@ import BaseDialog from './components/common/BaseDialog.vue'
 import FairyTips from './tips/FairyTips.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useShips } from '@/composables/useShips'
+import { useUrlState } from '@/composables/useUrlState'
 import { hasSpGroupSplit, getSpGroupSplitSiblings } from '@/utils/shipSort'
 import { useUiStore } from '@/stores/uiStore'
 import { useTagStore } from '@/stores/tagStore'
@@ -332,6 +333,8 @@ const {
   attackIsAllExpanded,
   showMobileNotice,
 } = storeToRefs(ui)
+// イベントと艦種タブを URL のハッシュに載せる(共有リンク・「戻る」)
+useUrlState()
 const tagStore = useTagStore()
 const { tagManagementData, stageOptions, stageTagMap, tagMap } = storeToRefs(tagStore)
 const { updateTagManagement } = tagStore
