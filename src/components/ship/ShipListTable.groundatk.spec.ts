@@ -97,7 +97,7 @@ describe('ShipListTable の対地装備列', () => {
   const lastFiltered = async (w: ReturnType<typeof render>) => {
     await new Promise((r) => setTimeout(r, 250)) // watchDebounced(150ms, maxWait 300ms)
     const events = w.emitted('filter-change')!
-    const [ships, isFiltering] = events[events.length - 1] as [ExpandedShip[], boolean]
+    const [ships, isFiltering] = events[events.length - 1] as [ExpandedShip[], boolean, boolean]
     return { names: ships.map((s) => s.name), isFiltering }
   }
 
