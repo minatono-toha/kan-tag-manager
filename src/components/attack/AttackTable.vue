@@ -1,221 +1,207 @@
 <template>
-  <!-- 見出し部と本体部は別々のルート(フラグメント)。App の grid が別の行のセルに置く。
-       見出し部の上のタイトル・操作ボタンは head スロットで受ける。 -->
-  <div class="table-head-cell flex flex-col">
-    <slot name="head" />
-    <div class="mt-auto">
-      <!-- ヘッダは内容に合わせて自動で幅が決まる。ここで決まった列幅を本体へ渡す。 -->
-      <table class="sp-attack-table sp-attack-table--header text-sm" ref="headerTableRef">
-        <thead :style="headerStyle">
-          <!-- Area Mode Header -->
-          <template v-if="sortByMode === 'area'">
-            <tr>
-              <th
-                v-for="group in stageGroups"
-                :key="'stageNum-' + group.stageNum"
-                :colspan="isExpanded(group.stageNum) ? group.maps.length : group.maps.length"
-                :style="cellStyle"
-                class="border sp-col text-center cursor-pointer align-top"
-                @click="toggleStage(group.stageNum)"
-              >
-                E-{{ group.stageNum }}
-                <span class="sp-caret">{{ isExpanded(group.stageNum) ? '▾' : '▸' }}</span>
-              </th>
-            </tr>
-            <tr>
-              <template v-for="group in stageGroups">
-                <template v-if="isExpanded(group.stageNum)">
-                  <th
-                    v-for="map in group.maps"
-                    :key="'mapId-' + map.mapId"
-                    :style="cellStyle"
-                    class="border sp-col text-center cursor-pointer align-top select-none"
-                    :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
-                    @click="handleMapHeaderClick(map)"
-                    @dblclick="handleMapHeaderDblClick($event, map)"
-                  >
-                    {{ formatStageLabel(map) }}
-                    <span v-if="sortKey === `mapId_${map.mapId}`">{{
-                      sortOrder === 'asc' ? '▲' : '▼'
-                    }}</span>
-                  </th>
-                </template>
-                <template v-else>
-                  <th
-                    :colspan="group.maps.length"
-                    :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top"
-                    :key="'stageNum-colspan-' + group.stageNum"
-                  >
-                    <!-- mapId非表示 -->
-                  </th>
-                </template>
-              </template>
-            </tr>
-            <!-- tagId行 -->
-            <tr>
-              <template v-for="group in stageGroups">
-                <template v-if="isExpanded(group.stageNum)">
-                  <th
-                    v-for="map in group.maps"
-                    :key="'tagId-' + map.mapId"
-                    :style="cellStyle"
-                    class="border sp-col text-center align-top"
-                  >
-                    <template v-for="tagId in getTagIds(map)" :key="'tag-' + map.mapId + '-' + tagId">
-                      <span
-                        :style="{ backgroundColor: tagMap[tagId]?.tagColor || '#eee', color: getTextColor(tagMap[tagId]?.tagColor), display: 'inline-block', padding: '2px 6px', borderRadius: '6px', margin: '1px' }"
-                      >
-                        {{ tagMap[tagId]?.tagName || ('tagId: ' + tagId) }}
-                      </span><br />
-                    </template>
-                  </th>
-                </template>
-                <template v-else>
-                  <th
-                    :colspan="group.maps.length"
-                    :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top"
-                    :key="'tagId-colspan-' + group.stageNum"
-                  >
-                    <!-- tagId非表示 -->
-                  </th>
-                </template>
-              </template>
-            </tr>
-          </template>
+  <!-- 見出し部と本体部の外枠・罫線は DataTable が描く。見出しは札名の幅で列幅が決まる自動幅
+       (auto-head)で、そこで決まった列幅を実測して本体の colgroup(widths)へ渡す。 -->
+  <DataTable
+    ref="tableRef"
+    :widths="bodyColumnWidths"
+    :loading="loading"
+    table-class="sp-attack-table"
+    auto-head
+  >
+    <template #head>
+      <slot name="head" />
+    </template>
 
-          <!-- Tag Mode Header -->
-          <template v-else>
-            <tr>
-              <th
-                v-for="group in tagGroups"
-                :key="'tagGroup-' + group.tagId"
-                :colspan="group.maps.length"
-                :style="{ ...cellStyle, backgroundColor: group.tagColor + ' !important', color: getTextColor(group.tagColor) + ' !important' }"
-                class="border sp-col text-center cursor-pointer align-top"
-                @click="toggleTag(group.tagId)"
-              >
-                {{ group.tagName }}
-                <span class="sp-caret">{{ isTagExpanded(group.tagId) ? '▾' : '▸' }}</span>
-              </th>
-            </tr>
-            <tr>
-              <template v-for="group in tagGroups">
-                <template v-if="isTagExpanded(group.tagId)">
-                  <th
-                    v-for="(map, index) in group.maps"
-                    :key="'tagMap-' + group.tagId + '-' + map.mapId + '-' + index"
-                    :style="cellStyle"
-                    class="border sp-col text-center cursor-pointer align-top select-none"
-                    :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
-                    @click="handleMapHeaderClick(map)"
-                    @dblclick="handleMapHeaderDblClick($event, map)"
-                  >
-                    {{ formatStageLabel(map) }}
-                    <span v-if="sortKey === `mapId_${map.mapId}`">{{
-                      sortOrder === 'asc' ? '▲' : '▼'
-                    }}</span>
-                  </th>
-                </template>
-                <template v-else>
-                  <th
-                    :colspan="group.maps.length"
-                    :style="cellStyle"
-                    class="border sp-col sp-col-collapsed text-center align-top"
-                    :key="'tagGroup-colspan-' + group.tagId"
-                  >
-                    <!-- mapId非表示 -->
-                  </th>
-                </template>
-              </template>
-            </tr>
-          </template>
-        </thead>
-      </table>
-    </div>
-  </div>
-
-  <div class="table-body-cell">
-    <div v-if="loading">読み込み中...</div>
-    <div v-else>
-      <!-- 本体の列幅はヘッダから受け取る(本体のセルは必ず小数点2桁の数値なので、
-           幅はヘッダ側だけで決まる)。未計測のうちは自動幅で描く。 -->
-      <table class="sp-attack-table text-sm" :style="bodyTableStyle">
-        <TableColgroup v-if="bodyColumnWidths.length" :widths="bodyColumnWidths" />
-        <tbody>
-          <tr
-            v-for="ship in sortedShips"
-            :key="`${ship.orig}_${ship.shipIndex}`"
-            v-memo="[ship, bodyMemoKey, stageGroups, tagGroups]"
-            :style="{ ...rowStyle, height: `${TABLE_STYLE.rowHeight}px`, boxSizing: 'border-box' }"
-            class="hover:bg-gray-100"
+    <template #thead>
+      <!-- Area Mode Header -->
+      <template v-if="sortByMode === 'area'">
+        <tr>
+          <th
+            v-for="group in stageGroups"
+            :key="'stageNum-' + group.stageNum"
+            :colspan="group.maps.length"
+            class="border sp-col text-center cursor-pointer align-top"
+            @click="toggleStage(group.stageNum)"
           >
-            <!-- Area Mode Body -->
-            <template v-if="sortByMode === 'area'">
-              <template v-for="group in stageGroups">
-                <template v-if="isExpanded(group.stageNum)">
-                  <td
-                    v-for="map in group.maps"
-                    :key="'cell-' + ship.orig + '-' + map.mapId"
-                    :style="getCellStyle(ship.spAttackData[`mapId_${map.mapId}`])"
-                    class="border sp-col text-center"
-                  >
-                    {{ formatSpAttackValue(ship.spAttackData[`mapId_${map.mapId}`]) }}
-                  </td>
-                </template>
-                <template v-else>
-                  <td
-                    :colspan="group.maps.length"
-                    class="border sp-col sp-col-collapsed text-center"
-                    :key="'cell-colspan-' + ship.orig + '-' + group.stageNum"
-                  >
-                    <!-- mapId非表示 -->
-                  </td>
-                </template>
-              </template>
+            E-{{ group.stageNum }}
+            <span class="sp-caret">{{ isExpanded(group.stageNum) ? '▾' : '▸' }}</span>
+          </th>
+        </tr>
+        <tr>
+          <template v-for="group in stageGroups">
+            <template v-if="isExpanded(group.stageNum)">
+              <th
+                v-for="map in group.maps"
+                :key="'mapId-' + map.mapId"
+                class="border sp-col text-center cursor-pointer align-top select-none"
+                :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
+                @click="handleMapHeaderClick(map)"
+                @dblclick="handleMapHeaderDblClick($event, map)"
+              >
+                {{ formatStageLabel(map) }}
+                <span v-if="sortKey === `mapId_${map.mapId}`">{{
+                  sortOrder === 'asc' ? '▲' : '▼'
+                }}</span>
+              </th>
             </template>
-
-            <!-- Tag Mode Body -->
             <template v-else>
-              <template v-for="group in tagGroups">
-                <template v-if="isTagExpanded(group.tagId)">
-                  <td
-                    v-for="(map, index) in group.maps"
-                    :key="'cell-tag-' + ship.orig + '-' + group.tagId + '-' + map.mapId + '-' + index"
-                    :style="getCellStyle(ship.spAttackData[`mapId_${map.mapId}`])"
-                    class="border sp-col text-center"
-                  >
-                    {{ formatSpAttackValue(ship.spAttackData[`mapId_${map.mapId}`]) }}
-                  </td>
-                </template>
-                <template v-else>
-                  <td
-                    :colspan="group.maps.length"
-                    class="border sp-col sp-col-collapsed text-center"
-                    :key="'cell-tag-colspan-' + ship.orig + '-' + group.tagId"
-                  >
-                    <!-- mapId非表示 -->
-                  </td>
-                </template>
-              </template>
+              <th
+                :colspan="group.maps.length"
+                class="border sp-col sp-col-collapsed text-center align-top"
+                :key="'stageNum-colspan-' + group.stageNum"
+              >
+                <!-- mapId非表示 -->
+              </th>
             </template>
-          </tr>
-          <!-- 該当なしの行も通常の行と同じ高さにする(他の2表と行がずれるため、
-               余白を足して高くしない) -->
-          <tr v-if="!selectedEventId" :style="emptyRowStyle">
-            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-fg-muted">
-              海域を選択してください
-            </td>
-          </tr>
-          <tr v-else-if="sortedShips.length === 0" :style="emptyRowStyle">
-            <td :colspan="totalColspan" :style="bodyCellStyle" class="border text-center text-fg-muted">
-              -
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+          </template>
+        </tr>
+        <!-- tagId行 -->
+        <tr>
+          <template v-for="group in stageGroups">
+            <template v-if="isExpanded(group.stageNum)">
+              <th
+                v-for="map in group.maps"
+                :key="'tagId-' + map.mapId"
+                class="border sp-col text-center align-top"
+              >
+                <template v-for="tagId in getTagIds(map)" :key="'tag-' + map.mapId + '-' + tagId">
+                  <span
+                    :style="{ backgroundColor: tagMap[tagId]?.tagColor || '#eee', color: getTextColor(tagMap[tagId]?.tagColor), display: 'inline-block', padding: '2px 6px', borderRadius: '6px', margin: '1px' }"
+                  >
+                    {{ tagMap[tagId]?.tagName || ('tagId: ' + tagId) }}
+                  </span><br />
+                </template>
+              </th>
+            </template>
+            <template v-else>
+              <th
+                :colspan="group.maps.length"
+                class="border sp-col sp-col-collapsed text-center align-top"
+                :key="'tagId-colspan-' + group.stageNum"
+              >
+                <!-- tagId非表示 -->
+              </th>
+            </template>
+          </template>
+        </tr>
+      </template>
+
+      <!-- Tag Mode Header -->
+      <template v-else>
+        <tr>
+          <th
+            v-for="group in tagGroups"
+            :key="'tagGroup-' + group.tagId"
+            :colspan="group.maps.length"
+            :style="{ backgroundColor: group.tagColor + ' !important', color: getTextColor(group.tagColor) + ' !important' }"
+            class="border sp-col text-center cursor-pointer align-top"
+            @click="toggleTag(group.tagId)"
+          >
+            {{ group.tagName }}
+            <span class="sp-caret">{{ isTagExpanded(group.tagId) ? '▾' : '▸' }}</span>
+          </th>
+        </tr>
+        <tr>
+          <template v-for="group in tagGroups">
+            <template v-if="isTagExpanded(group.tagId)">
+              <th
+                v-for="(map, index) in group.maps"
+                :key="'tagMap-' + group.tagId + '-' + map.mapId + '-' + index"
+                class="border sp-col text-center cursor-pointer align-top select-none"
+                :title="map.fleetGuide ? 'ダブルクリックで編成指南を表示' : undefined"
+                @click="handleMapHeaderClick(map)"
+                @dblclick="handleMapHeaderDblClick($event, map)"
+              >
+                {{ formatStageLabel(map) }}
+                <span v-if="sortKey === `mapId_${map.mapId}`">{{
+                  sortOrder === 'asc' ? '▲' : '▼'
+                }}</span>
+              </th>
+            </template>
+            <template v-else>
+              <th
+                :colspan="group.maps.length"
+                class="border sp-col sp-col-collapsed text-center align-top"
+                :key="'tagGroup-colspan-' + group.tagId"
+              >
+                <!-- mapId非表示 -->
+              </th>
+            </template>
+          </template>
+        </tr>
+      </template>
+    </template>
+
+    <template #rows>
+      <tr
+        v-for="ship in sortedShips"
+        :key="`${ship.orig}_${ship.shipIndex}`"
+        v-memo="[ship, bodyMemoKey, stageGroups, tagGroups]"
+        class="hover:bg-gray-100"
+      >
+        <!-- Area Mode Body -->
+        <template v-if="sortByMode === 'area'">
+          <template v-for="group in stageGroups">
+            <template v-if="isExpanded(group.stageNum)">
+              <td
+                v-for="map in group.maps"
+                :key="'cell-' + ship.orig + '-' + map.mapId"
+                :style="getCellStyle(ship.spAttackData[`mapId_${map.mapId}`])"
+                class="border sp-col text-center"
+              >
+                {{ formatSpAttackValue(ship.spAttackData[`mapId_${map.mapId}`]) }}
+              </td>
+            </template>
+            <template v-else>
+              <td
+                :colspan="group.maps.length"
+                class="border sp-col sp-col-collapsed text-center"
+                :key="'cell-colspan-' + ship.orig + '-' + group.stageNum"
+              >
+                <!-- mapId非表示 -->
+              </td>
+            </template>
+          </template>
+        </template>
+
+        <!-- Tag Mode Body -->
+        <template v-else>
+          <template v-for="group in tagGroups">
+            <template v-if="isTagExpanded(group.tagId)">
+              <td
+                v-for="(map, index) in group.maps"
+                :key="'cell-tag-' + ship.orig + '-' + group.tagId + '-' + map.mapId + '-' + index"
+                :style="getCellStyle(ship.spAttackData[`mapId_${map.mapId}`])"
+                class="border sp-col text-center"
+              >
+                {{ formatSpAttackValue(ship.spAttackData[`mapId_${map.mapId}`]) }}
+              </td>
+            </template>
+            <template v-else>
+              <td
+                :colspan="group.maps.length"
+                class="border sp-col sp-col-collapsed text-center"
+                :key="'cell-tag-colspan-' + ship.orig + '-' + group.tagId"
+              >
+                <!-- mapId非表示 -->
+              </td>
+            </template>
+          </template>
+        </template>
+      </tr>
+      <!-- 該当なしの行も通常の行と同じ高さにする(他の2表と行がずれるため、
+           余白を足して高くしない) -->
+      <tr v-if="!selectedEventId">
+        <td :colspan="totalColspan" class="border text-center text-fg-muted">
+          海域を選択してください
+        </td>
+      </tr>
+      <tr v-else-if="sortedShips.length === 0">
+        <td :colspan="totalColspan" class="border text-center text-fg-muted">
+          -
+        </td>
+      </tr>
+    </template>
 
     <FleetGuidePopup
       :show="fleetGuide.show"
@@ -225,7 +211,7 @@
       :content="fleetGuide.content"
       @close="closeFleetGuide"
     />
-  </div>
+  </DataTable>
 </template>
 
 <script setup lang="ts">
@@ -238,14 +224,12 @@ import {
   nextTick,
   toRefs,
 } from 'vue'
-import type { CSSProperties } from 'vue'
-import { TABLE_STYLE } from '@/constants/tableStyle'
 import { distributeSpanWidth } from '@/constants/attackColumns'
 import type { Event, ExpandedShip } from '@/types/interfaces'
 import type { AttackSortMode } from '@/types/ui'
 import { useAttackData } from '@/composables/useAttackData'
 import { contrastingTextColor } from '@/utils/color'
-import TableColgroup from '@/components/common/TableColgroup.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import FleetGuidePopup from './FleetGuidePopup.vue'
 
 const props = withDefaults(defineProps<{
@@ -351,17 +335,9 @@ const closeFleetGuide = () => {
 // 表を2つに分けている以上その幅は本体に伝わらないので、ヘッダで決まった列幅を
 // 実測して本体へ渡す。本体のセルは必ず小数点2桁の数値で、幅を押し広げることが
 // ないため、これは「ヘッダ → 本体」の一方向で完結する(測り合うループにならない)。
-const headerTableRef = ref<HTMLTableElement | null>(null)
+const tableRef = ref<InstanceType<typeof DataTable> | null>(null)
+const headerTableRef = computed(() => tableRef.value?.headTable ?? null)
 const bodyColumnWidths = ref<number[]>([])
-
-const bodyTableStyle = computed<CSSProperties>(() =>
-  bodyColumnWidths.value.length
-    ? {
-        tableLayout: 'fixed',
-        width: `${bodyColumnWidths.value.reduce((total, w) => total + w, 0)}px`,
-      }
-    : {},
-)
 
 // 海域ラベルの行(area/tag どちらのモードでも thead の2行目)は、展開中のグループが
 // 1海域=1セル、折りたたみ中のグループが colspan でまとめた1セルになっている。
@@ -471,28 +447,6 @@ watch(
   { immediate: true },
 )
 
-const rowStyle = {
-  height: `${TABLE_STYLE.rowHeight}px`,
-  fontSize: TABLE_STYLE.fontSize,
-}
-const cellStyle = {
-  padding: TABLE_STYLE.padding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-// 表本体は縦方向の余白を詰める(タイトル行は cellStyle のまま)
-const bodyCellStyle = {
-  padding: TABLE_STYLE.bodyPadding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-const headerStyle = {
-  fontSize: TABLE_STYLE.fontSize,
-}
-// 該当なしの行。通常の行と同じ高さにして、他の2表と行がずれないようにする。
-const emptyRowStyle = {
-  ...rowStyle,
-  height: `${TABLE_STYLE.rowHeight}px`,
-  boxSizing: 'border-box' as const,
-}
 const getCellStyle = (spAttackData: number | undefined) => {
   let backgroundColor = 'rgb(255, 255, 255)'
   if (typeof spAttackData === 'number') {
@@ -506,10 +460,7 @@ const getCellStyle = (spAttackData: number | undefined) => {
       backgroundColor = `rgb(${red}, ${green}, ${blue})`
     }
   }
-  return {
-    ...bodyCellStyle,
-    backgroundColor,
-  }
+  return { backgroundColor }
 }
 
 const formatSpAttackValue = (value: number | undefined): string => {
@@ -524,25 +475,15 @@ const formatSpAttackValue = (value: number | undefined): string => {
 </script>
 
 <style scoped>
-/* Refined: full grid retained for column tracking, but with collapse to eliminate
-   subpixel border misalignment. Sticky header borders are drawn via inset
-   box-shadow so they don't detach during scroll. */
-/* overflow:hidden は使わない。祖先に overflow が付くと子孫の position:sticky が
-   効かなくなり、ヘッダのスクロール固定が死ぬため。
-   罫線はすべて inset shadow で描くので、border-collapse は separate + spacing 0 で足りる
-   (collapse は sticky なヘッダで罫線が消える不具合があるため避ける)。 */
-table.sp-attack-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 0 !important;
-  box-shadow: 0 0 0 1px var(--table-border, #e5e7eb);
-}
-
-/* 罫線は inset shadow で描く。外周は表の box-shadow が1本引いているので、
+/* 表の外枠(border-collapse・外周の線)は DataTable が持つ。
+   罫線は inset shadow で描く。外周は表の box-shadow が1本引いているので、
    端の列・端の行では引かない(引くと外枠だけ2pxになり他の表と太さが揃わない)。
-   2本を別々のカスタムプロパティに分けて、規則ごとの詳細度を気にせず合成する。 */
+   2本を別々のカスタムプロパティに分けて、規則ごとの詳細度を気にせず合成する。
+   sticky なヘッダでも消えないよう、border ではなく shadow で描いている。 */
 table.sp-attack-table th,
 table.sp-attack-table td {
+  /* DataTable の border:0 は詳細度が低く、テーマの [data-theme] .border に枠色を上書きされる。
+     この表は従来どおり枠色も currentColor に戻しておく(枠線は幅 0 で見えないが計算値を揃える) */
   border: 0 !important;
   box-shadow:
     var(--cell-bottom, 0 0 0 0 transparent),
@@ -559,13 +500,8 @@ table.sp-attack-table tbody tr:not(:last-child) td {
   --cell-bottom: inset 0 -1px 0 var(--table-border, #e5e7eb);
 }
 
-/* ヘッダは内容に合わせて幅が決まる。札名を折り返さないので文字が重ならない。
+/* 見出しは内容に合わせて幅が決まる。札名を折り返さないので文字が重ならない。
    ここで決まった列幅を実測して本体の colgroup に渡している。 */
-table.sp-attack-table--header {
-  table-layout: auto;
-  width: auto;
-}
-
 table.sp-attack-table th.sp-col {
   white-space: nowrap;
   word-break: keep-all;
@@ -587,8 +523,8 @@ table.sp-attack-table td.sp-col {
 }
 
 /* 折りたたんだ海域グループのプレースホルダ。中身が無いので、
-   見出し(E-1 等)が読める幅をヘッダ側で確保する。 */
-table.sp-attack-table--header th.sp-col-collapsed {
+   見出し(E-1 等)が読める幅を見出し側で確保する。 */
+.data-table--head th.sp-col-collapsed {
   min-width: 100px;
 }
 
