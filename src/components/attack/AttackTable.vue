@@ -147,6 +147,7 @@
           <tr
             v-for="ship in sortedShips"
             :key="`${ship.orig}_${ship.shipIndex}`"
+            v-memo="[ship, bodyMemoKey, stageGroups, tagGroups]"
             :style="{ ...rowStyle, height: `${TABLE_STYLE.rowHeight}px`, boxSizing: 'border-box' }"
             class="hover:bg-gray-100"
           >
@@ -270,6 +271,7 @@ const {
   sortOrder,
   sortByMode,
   expandedStageNums,
+  expandedTagIds,
   sortedShips,
   stageGroups,
   tagGroups,
@@ -282,6 +284,12 @@ const {
   toggleAllStages,
   isAllExpanded
 } = useAttackData(selectedEventId, filteredUniqueOrigs)
+
+// 行の中身が変わる条件のうち、列の構成(stageGroups / tagGroups)以外のもの。
+// 行ごとに v-memo で見るので、展開状態は1つの文字列にまとめておく。
+const bodyMemoKey = computed(
+  () => `${sortByMode.value}|${expandedStageNums.value.join(',')}|${expandedTagIds.value.join(',')}`,
+)
 
 // tag情報格納用
 // mapからtagId1～4の値（1以上のみ）を配列で返す

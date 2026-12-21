@@ -590,10 +590,10 @@ const finalShips = computed(() => {
       return sortedShipsFromAttackTable.value
     }
 
-    // If no ships match after filtering, return empty.
-    if (isSearchActive.value || tagFilterActive.value || !isAllSelected.value) {
-      return []
-    }
+    // 並べ替え待ちの間は、絞り込み済みの一覧をそのまま出す。ここで空にすると、
+    // 艦種タブの切替などのたびに3表の全行が外れて作り直しになる(特攻表の並べ替えは
+    // 同じ更新の中で追いつくので、画面には出ない)。絞り込みの結果が0件のときは、
+    // intersectedShips 自体が空なのでそのまま空になる。
   }
 
   // Fallback to active filtered list (Search + Category + Tag)
