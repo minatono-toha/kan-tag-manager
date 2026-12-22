@@ -84,7 +84,24 @@ describe('useUrlState', () => {
     // タブをトグル(push/splice)しても履歴は増えない
     useUiStore().selectedFilterIds.push(2)
     expect(pushSpy).toHaveBeenCalledTimes(1)
-    expect(window.location.hash).toBe('#event=58&types=1,2,5')
+    // 全艦種がそろったら types=all にまとめる
+    expect(window.location.hash).toBe('#event=58&types=all')
+  })
+
+  it('types=all は全艦種の選択として読み、全選択は types=all で書く', async () => {
+    await start('#event=59&types=all')
+    expect([...useUiStore().selectedFilterIds].sort((a, b) => a - b)).toEqual([1, 2, 5])
+    expect(window.location.hash).toBe('#event=59&types=all')
+
+    // 1つ外すと ID の並びに戻る
+    useUiStore().selectedFilterIds = [1, 5]
+    expect(window.location.hash).toBe('#event=59&types=1,5')
+  })
+
+  it('従来の全 ID 列挙のリンクも読め、types=all に書き直す', async () => {
+    await start('#event=59&types=1,2,5')
+    expect([...useUiStore().selectedFilterIds].sort((a, b) => a - b)).toEqual([1, 2, 5])
+    expect(window.location.hash).toBe('#event=59&types=all')
   })
 
   it('艦種を全部外したら types キーを消し、何も無ければ # も残さない', async () => {

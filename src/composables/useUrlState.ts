@@ -4,27 +4,37 @@ import { useUiStore } from '@/stores/uiStore'
 import { useMasterStore } from '@/stores/masterStore'
 
 // 選択中のイベントと艦種タブを URL のハッシュに載せる(共有リンク・ブラウザの「戻る」用)。
-//   #event=60&types=2,5
+//   #event=60&types=2,5(艦種を全部選んでいるときは types=all)
 // 既定値(イベント未選択・艦種未選択)のキーは書かず、何も無ければハッシュ自体を消す。
 // ?qa=true などのクエリはそのまま保つ。App.vue から1回だけ呼ぶ。
 const KEY_EVENT = 'event'
 const KEY_TYPES = 'types'
+const TYPES_ALL = 'all'
 
 const parseId = (s: string | null): number | null => (s !== null && /^\d+$/.test(s) ? Number(s) : null)
 
+// types は ID の配列か、全艦種を表す 'all'
 const readHash = () => {
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const types = (params.get(KEY_TYPES) ?? '')
-    .split(',')
-    .map((s) => parseId(s.trim()))
-    .filter((n): n is number => n !== null)
+  const raw = (params.get(KEY_TYPES) ?? '').trim()
+  const types: number[] | typeof TYPES_ALL =
+    raw === TYPES_ALL
+      ? TYPES_ALL
+      : raw
+          .split(',')
+          .map((s) => parseId(s.trim()))
+          .filter((n): n is number => n !== null)
   return { event: parseId(params.get(KEY_EVENT)), types }
 }
 
-const buildHash = (eventId: number | null, typeIds: number[]) => {
+const buildHash = (eventId: number | null, typeIds: number[], allTypeIds: number[]) => {
   const params = new URLSearchParams()
   if (eventId) params.set(KEY_EVENT, String(eventId))
-  if (typeIds.length > 0) params.set(KEY_TYPES, [...typeIds].sort((a, b) => a - b).join(','))
+  if (typeIds.length > 0) {
+    const selected = new Set(typeIds)
+    const isAll = allTypeIds.length > 0 && allTypeIds.every((id) => selected.has(id))
+    params.set(KEY_TYPES, isAll ? TYPES_ALL : [...selected].sort((a, b) => a - b).join(','))
+  }
   // URLSearchParams は「,」を %2C にするが、読みやすさのため戻す
   return params.toString().replace(/%2C/g, ',')
 }
@@ -46,7 +56,11 @@ export function useUrlState() {
     events.value.length > 0 ? Math.max(...events.value.map((e) => e.eventId)) : null
 
   const write = (mode: 'push' | 'replace') => {
-    const hash = buildHash(selectedEventId.value, selectedFilterIds.value)
+    const hash = buildHash(
+      selectedEventId.value,
+      selectedFilterIds.value,
+      filters.value.map((f) => f.id),
+    )
     if (hash === window.location.hash.replace(/^#/, '')) return
     const { pathname, search } = window.location
     const url = pathname + search + (hash ? `#${hash}` : '')
@@ -63,8 +77,10 @@ export function useUrlState() {
   }
 
   const applyTypesFromHash = () => {
-    const known = new Set(filters.value.map((f) => f.id))
-    const next = [...new Set(readHash().types)].filter((id) => known.has(id))
+    const allIds = filters.value.map((f) => f.id)
+    const known = new Set(allIds)
+    const { types } = readHash()
+    const next = types === TYPES_ALL ? allIds : [...new Set(types)].filter((id) => known.has(id))
     const cur = [...selectedFilterIds.value].sort((a, b) => a - b).join(',')
     if ([...next].sort((a, b) => a - b).join(',') !== cur) selectedFilterIds.value = next
   }
