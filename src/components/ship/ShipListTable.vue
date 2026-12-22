@@ -11,6 +11,11 @@
       <slot name="head" />
     </template>
 
+    <template #above-table>
+      <!-- 艦名のみ表示では、詳細表示の列の絞り込みが見えなくなるので、何で絞り込み中かを出す -->
+      <div v-if="hiddenFilterNote" class="hidden-filter-note text-fg-muted">{{ hiddenFilterNote }}</div>
+    </template>
+
     <template #thead>
       <tr>
         <th v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" class="border text-left align-top">図鑑ID</th>
@@ -787,6 +792,19 @@ const getRowClass = (orig: number, shipIndex: number) => {
 }
 
 // ヘッダ用と本体用の2つのテーブルに同じ列幅を与える(表を分けた以上 auto は使えない)
+// 艦名のみ表示で見えなくなる列のうち、絞り込み中のもの(列の並び順)
+const hiddenFilterNote = computed(() => {
+  if (props.displayMode !== 'nameOnly') return ''
+  const labels = [
+    shipTypeFilter.value.length > 0 && '艦種',
+    classSearchQuery.value.trim() && '艦型・艦番',
+    speedFilterValue.value && '速力',
+    nationalityFilter.value.length > 0 && '国籍',
+    groundAtkFilter.value.length > 0 && '対地装備',
+  ].filter((l): l is string => Boolean(l))
+  return labels.length > 0 ? `${labels.join('・')}でフィルタ中` : ''
+})
+
 const columnWidths = computed(() =>
   visibleShipListColumns(props.displayMode, SHOW_LIBRARY_ID).map((key) => SHIP_LIST_COLUMNS[key]),
 )
@@ -803,6 +821,16 @@ tbody td {
 
 /* 艦名ヘッダの注記(※の説明)。本文より一段階小さく、1行に収める。
    収まる幅は SHIP_LIST_COLUMNS.name 側で確保しているので、ここでは折り返さない。 */
+.hidden-filter-note {
+  position: absolute;
+  bottom: 100%;
+  left: 8px;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .ship-name-note {
   font-size: 10px;
   line-height: 1.25;

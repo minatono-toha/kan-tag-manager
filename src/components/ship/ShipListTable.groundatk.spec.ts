@@ -144,4 +144,20 @@ describe('ShipListTable の対地装備列', () => {
     expect(names).toHaveLength(6)
     expect(groundAtkPopup(w).props('modelValue')).toEqual([])
   })
+
+  it('艦名のみ表示に切り替えると、見えなくなった列の絞り込みを「○○でフィルタ中」と出す', async () => {
+    const w = render()
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
+
+    await groundAtkPopup(w).vm.$emit('apply', ['大発系のみ'])
+    await w.vm.$nextTick()
+    // 詳細表示では列の印で分かるので出さない
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
+
+    await w.setProps({ displayMode: 'nameOnly' })
+    expect(w.find('.hidden-filter-note').text()).toBe('対地装備でフィルタ中')
+
+    await w.setProps({ resetKey: 1 })
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
+  })
 })

@@ -5,7 +5,9 @@
   <div class="table-head-cell flex flex-col">
     <!-- 見出しの上のタイトル・操作ボタン -->
     <slot name="head" />
-    <div class="mt-auto">
+    <div class="mt-auto relative">
+      <!-- 見出しの表のすぐ上に重ねて出す注記(高さを取らない。各表が位置と見た目を決める) -->
+      <slot name="above-table" />
       <table ref="headTable" :class="['data-table', 'data-table--head', 'text-sm', tableClass, { 'data-table--lined': rowLines }]" :style="headStyle">
         <TableColgroup v-if="!autoHead && widths.length" :widths="widths" />
         <thead>
