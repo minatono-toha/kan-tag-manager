@@ -14,3 +14,7 @@ export const parseTagFromTargetStage = (targetStage: string): ParsedTargetStage 
   }
   return { stage: targetStage, tagName: null }
 }
+
+// 海域と札名から targetStage 文字列を組み立てる。札名が無ければ海域のみ。
+export const formatTargetStage = (stage: string, tagName?: string | null): string =>
+  tagName ? `${stage} (${tagName})` : stage

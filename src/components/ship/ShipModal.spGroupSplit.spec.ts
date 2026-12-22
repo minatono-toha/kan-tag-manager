@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount as baseMount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import ShipModal from './ShipModal.vue'
 import type { Ship } from '@/types/interfaces'
 import { SP_GROUP_SPLIT_NOTE } from '@/utils/shipSort'
 
-// jsdom には matchMedia が無い(useTheme が onMounted 時に参照する)。
+// jsdom には matchMedia が無い(useTheme が初回呼び出し時に参照する)。
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,
@@ -25,18 +26,16 @@ const yamato = makeShip({ name: '大和' })
 // 特攻グループ分割で別行にした大和改二重(spGroupId=9500, orig は同じ500)。
 const yamatoKai2Ju = makeShip({ name: '大和改二重', spGroupId: 9500, bannerId: 916, updateLevel: 1 })
 
+// 選択イベントは uiStore の既定(null)なので ModalTagManagement は描かれない。
+const mount = (component: typeof ShipModal, options: Record<string, unknown>) =>
+  baseMount(component, { ...options, global: { plugins: [createPinia()] } })
+
 const baseProps = {
   ships: [yamato],
   modalVisible: true,
   selectedShipOrig: 500,
   modalShipIndex: 0,
   currentVariantId: yamato.bannerId,
-  selectedEventId: null, // ModalTagManagement を描かせない(このテストと無関係なため)
-  tagManagementData: new Map(),
-  stageOptions: [],
-  stageTagMap: {},
-  tagMap: {},
-  updateTagManagement: async () => {},
   arriveShip: async () => {},
 }
 

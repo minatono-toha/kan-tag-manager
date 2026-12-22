@@ -1,7 +1,5 @@
 import { ref, computed } from 'vue'
-import { db } from '@/firebase'
-import { collection } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadMaster } from '@/utils/masterData'
 import type { FairyComment } from '@/types/interfaces'
 
 // Singleton State
@@ -16,9 +14,7 @@ export function useFairyComments() {
 
     loading.value = true
     try {
-      const snap = await getDocsCached('fairy_comment', collection(db, 'fairy_comment'))
-      comments.value = snap.docs
-        .map((doc) => ({ id: doc.id, ...doc.data() }) as FairyComment)
+      comments.value = ((await loadMaster('fairy_comment')) as FairyComment[])
         .filter((c) => c.fc_status === 1)
         .sort((a, b) => a.fc_id - b.fc_id)
       loaded.value = true

@@ -21,43 +21,16 @@ export function generateFleetAnalysisJSON(ships: FleetAnalysisShip[]): string {
   return JSON.stringify(ships)
 }
 
-const isNumberArray = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n))
-
-// 取り込んだJSONが艦隊分析形式として妥当かを最低限検証する
-function isFleetAnalysisShip(v: unknown): v is FleetAnalysisShip {
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
-  const o = v as Record<string, unknown>
-  return (
-    (o.ktm_assigned === undefined || typeof o.ktm_assigned === 'boolean') &&
-    (o.ktm_stage === undefined || typeof o.ktm_stage === 'string') &&
-    typeof o.ship_id === 'number' &&
-    typeof o.lv === 'number' &&
-    typeof o.area === 'number' &&
-    typeof o.ex === 'number' &&
-    typeof o.id === 'number' &&
-    isNumberArray(o.st) &&
-    isNumberArray(o.exp) &&
-    isNumberArray(o.sp)
-  )
+// 取り込みコードの検証エラー。message はそのまま利用者に見せてよい日本語。
+export class ImportValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ImportValidationError'
+  }
 }
 
-export function parseFleetAnalysisJSON(json: string): FleetAnalysisShip[] {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(json)
-  } catch (e) {
-    console.error('Failed to parse JSON', e)
-    throw new Error('Invalid JSON format')
-  }
+// 取り込むのは「艦隊分析コード」(ゲーム/外部ツールが出力する形式)で、本アプリ独自の ktm_* だけが拡張。
+// 従来のパーサが受け付けていた範囲に合わせて緩めに書く(未知のキーは無視、数値の型は従来どおり number のみ)。
 
-  if (!Array.isArray(parsed)) {
-    throw new Error('Invalid JSON format: expected an array')
-  }
-  const invalidIndex = parsed.findIndex((entry) => !isFleetAnalysisShip(entry))
-  if (invalidIndex !== -1) {
-    console.error('Invalid fleet analysis entry at index', invalidIndex, parsed[invalidIndex])
-    throw new Error('Invalid JSON format: unexpected data structure')
-  }
-  return parsed
-}
+// 取り込みコードの検証(zod)は fleetAnalysisParser.ts にある。
+// zod を初回読み込みに含めないよう、取り込み時に動的 import する。

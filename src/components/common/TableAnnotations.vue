@@ -1,5 +1,5 @@
 <template>
-  <div class="mt-2 mb-2 text-s text-gray-500 space-y-1">
+  <div class="mt-2 mb-2 text-s text-fg-muted space-y-1">
     <p v-if="type === 'ship'">
       ・ 艦種は上部の艦種選択ボタンから選択してください。<br>
       ・ 🔍アイコンをクリックすると艦名、艦種・艦番、速力の各列でフィルタができます。

@@ -1,8 +1,8 @@
-// 艦これ公式マスタ(api_start2)と Firestore の shiplist を突き合わせ、
+// 艦これ公式マスタ(api_start2)と シートの shiplist を突き合わせ、
 // 新しく実装された形態(改装・新艦)を検出して shiplist への追加/更新用 CSV を出力する。
 //
 //   out\pull-kc-web.bat /nopause /quiet   # kc-web を最新化(START2.json とバナー画像)
-//   node scripts/fetch-master.mjs           # shiplist を最新化
+//   npm run data:pull                       # shiplist を最新化(シートから)
 //   node scripts/build-new-ships.mjs [START2.jsonのパス] [--check]
 //
 // 艦隊分析コードの ship_id は api_start2 の api_mst_ship.api_id そのもの(= shiplist.bannerId)。

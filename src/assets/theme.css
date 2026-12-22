@@ -1,0 +1,318 @@
+/* ========================================
+   Theme Tokens (デザイントークン)
+
+   色の値はこのファイルだけに書く。部品側は bg-surface / text-fg のような
+   トークンのクラス(tailwind.config.js の theme.extend.colors)を使い、
+   テーマごとの出し分けをしない。
+
+   書式: --名前: R G B;  (空白区切りの RGB チャンネル)
+         --名前-a: 0.5;  (不透明度。半透明のテーマだけ書く。未指定は 1)
+   使い方: rgb(var(--名前) / var(--名前-a, 1))
+   Tailwind は不透明度修飾(bg-surface/50)に対応した形で登録してある。
+
+   テーマは <html data-theme="light|dark|gradient">(useTheme が付ける)。
+   dark と gradient で同じ値のトークンは、まとめて「dark 系」のブロックに書き、
+   gradient だけ違うものを gradient のブロックで上書きする。
+   ======================================== */
+
+/* ---------- Light (既定) ---------- */
+:root,
+[data-theme='light'] {
+  /* 面(背景) */
+  --surface: 255 255 255; /* 旧 .bg-white */
+  --surface-muted: 249 250 251; /* 旧 .bg-gray-50 / .bg-gray-100 / input・select の背景(入力欄はすべてこれ) */
+  --surface-raised: 229 231 235; /* 旧 .bg-gray-200(操作バー・ボタンの地・--bg-tertiary) */
+  --surface-raised-hover: 209 213 219;
+
+  /* 文字 */
+  --fg: 17 24 39; /* 本文・ラベル・見出し寄りの強調。旧 .text-gray-700 / body の color */
+  --fg-muted: 107 114 128; /* 旧 .text-gray-500 */
+  --fg-subtle: 107 114 128; /* 補足(ダーク系では fg-muted より暗い) */
+  --fg-subtle-hover: 55 65 81; /* fg-subtle の hover(旧 .hover:text-gray-700) */
+  --fg-soft: 75 85 99; /* ダイアログ本文・ボタン文字 */
+  --hint: 117 117 117; /* placeholder(ブラウザ既定色) */
+  --link: 37 99 235;
+  --link-hover: 30 64 175;
+
+  /* 罫線 */
+  --border: 209 213 219; /* 旧 .border の色・input の枠 */
+  --table-line: 229 231 235;
+
+  /* 表 */
+  --table-head-bg: 243 244 246;
+  --table-head-fg: 55 65 81;
+  --table-zebra: 250 251 252;
+  --row-hover: 238 242 255;
+  --row-assigned-bg: 229 231 235;
+  --row-preserve-bg: 219 234 254;
+  --row-preserve-fg: 17 24 39;
+  --accent: 99 102 241;
+
+  /* 固定ヘッダの帯(ShipFilterTabs の .tabs-container) */
+  --tabs-bg: 255 255 255;
+  --tabs-bg-a: 1;
+
+  /* ポップアップ(FilterPopup・ステージ選択など) */
+  --popup-bg: 255 255 255;
+  --popup-hover: 243 244 246;
+
+  /* モーダル・ダイアログ */
+  --panel: 255 255 255; /* 本体の背景(旧 --bg-modal) */
+  --panel-fg: 17 24 39; /* 本体の文字(旧 --text-modal) */
+  --panel-head: 249 250 251; /* 見出し帯・サイドバー */
+  --panel-line: 229 231 235;
+  --panel-hover: 229 231 235;
+  --panel-well: 249 250 251; /* 一覧の下地 */
+  --panel-answer: 249 250 251;
+  --ghost-hover: 243 244 246; /* 枠なしボタンの hover */
+  --card-hover: 239 246 255; /* ShipCard の hover(旧 hover:bg-blue-50) */
+
+  /* 艦種ボタン(ShipFilterTabs)と、データセットのタブの非選択(DatasetTabs)。同じ半透明の地・hover を共有 */
+  --chip-bg: 229 231 235;
+  --chip-fg: 17 24 39;
+  --chip-hover: 209 213 219;
+  --chip-line: 209 213 219;
+
+  /* データセットのタブ(DatasetTabs)の帯と非選択の文字 */
+  --tab-bar-bg: 249 250 251;
+  --tab-line: 209 213 219;
+  --tab-idle-fg: 75 85 99;
+
+  /* 妖精のフキダシ(FairyTips) */
+  --bubble-bg: 255 255 255;
+  --bubble-bg-a: 0.85;
+  --bubble-border: 0 0 0;
+  --bubble-border-a: 0.1;
+  --bubble-fg: 17 24 39;
+  --bubble-tweet-bg: 230 245 255;
+  --bubble-tweet-bg-a: 0.9;
+  --bubble-tweet-border: 59 130 246;
+  --bubble-tweet-border-a: 0.3;
+
+  /* 画面全体の背景(body / .app-container / 固定帯)。単色とは限らないので色の組にしない */
+  --page-bg: #ffffff;
+}
+
+/* ---------- Dark 系 (dark / gradient 共通の値) ---------- */
+[data-theme='dark'],
+[data-theme='gradient'] {
+  --surface-muted: 17 24 39;
+  --surface-raised: 55 65 81;
+  --surface-raised-hover: 75 85 99; /* gray-600。地(gray-700)より一段明るく */
+
+  --fg: 249 250 251;
+  --fg-subtle: 156 163 175;
+  --fg-subtle-hover: 255 255 255;
+  --fg-soft: 209 213 219;
+  --hint: 156 163 175;
+  --link: 147 197 253;
+  --link-hover: 191 219 254;
+
+  --table-head-bg: 55 65 81;
+  --table-head-fg: 249 250 251;
+  --row-assigned-bg: 75 85 99;
+  --row-preserve-bg: 30 64 175;
+  --row-preserve-fg: 219 234 254;
+  --accent: 129 140 248;
+
+  --panel: 31 41 55;
+  --panel-fg: 243 244 246;
+  --panel-head: 17 24 39;
+  --panel-line: 55 65 81;
+  --panel-hover: 31 41 55;
+  --panel-well: 17 24 39;
+  --panel-well-a: 0.5;
+  --panel-answer: 55 65 81;
+  --panel-answer-a: 0.5;
+  --ghost-hover: 55 65 81;
+  --card-hover: 75 85 99;
+
+  --chip-bg: 55 65 81;
+  --chip-bg-a: 0.4;
+  --chip-fg: 156 163 175;
+  --chip-hover: 55 65 81;
+  --chip-hover-a: 0.6;
+  --chip-line: 255 255 255;
+  --chip-line-a: 0.3;
+
+  --tab-idle-fg: 156 163 175;
+
+  --bubble-bg: 31 41 55;
+  --bubble-bg-a: 0.9;
+  --bubble-border: 255 255 255;
+  --bubble-border-a: 0.2;
+  --bubble-fg: 249 250 251;
+  --bubble-tweet-bg: 30 58 138;
+  --bubble-tweet-bg-a: 0.9;
+  --bubble-tweet-border: 99 102 241;
+  --bubble-tweet-border-a: 0.4;
+}
+
+/* ---------- Dark ---------- */
+[data-theme='dark'] {
+  --surface: 31 41 55;
+  --fg-muted: 209 213 219;
+  --border: 75 85 99;
+  --table-line: 55 65 81;
+  --table-zebra: 27 34 48;
+  --row-hover: 59 66 82;
+  --tabs-bg: 0 0 0;
+  --tabs-bg-a: 0;
+  --popup-bg: 31 41 55;
+  --popup-hover: 55 65 81;
+  --tab-bar-bg: 17 24 39;
+  --tab-line: 75 85 99;
+
+  --page-bg: #1f2937;
+}
+
+/* ---------- Gradient ---------- */
+[data-theme='gradient'] {
+  --surface: 30 58 138;
+  --surface-a: 0.5;
+  --surface-muted: 30 58 138;
+  --surface-muted-a: 0.5;
+  --surface-raised: 59 130 200;
+  --surface-raised-a: 0.3;
+  --surface-raised-hover: 59 130 200;
+  --surface-raised-hover-a: 0.45;
+
+  --fg-muted: 229 231 235;
+
+  --border: 99 102 241;
+  --border-a: 0.3;
+  --table-line: 99 102 241;
+  --table-line-a: 0.3;
+
+  --table-head-bg: 30 58 138;
+  --table-head-bg-a: 0.6;
+  --table-zebra: 255 255 255;
+  --table-zebra-a: 0.06; /* 背景のグラデーションを透かしたまま明度だけをわずかに上げる(白の縞にしない) */
+  --row-hover: 99 102 241;
+  --row-hover-a: 0.2;
+  --tabs-bg: 0 0 0;
+  --tabs-bg-a: 0;
+
+  --popup-bg: 17 24 39;
+  --popup-hover: 30 58 138;
+  --popup-hover-a: 0.5;
+
+  --tab-bar-bg: 30 58 138;
+  --tab-bar-bg-a: 0.8;
+  --tab-line: 129 140 248;
+  --tab-line-a: 0.5;
+  --tab-idle-fg: 209 213 219;
+
+  --page-bg: linear-gradient(135deg, #1e3a8a 0%, #000000 100%);
+}
+
+/* ---------- 既存の CSS 向けの別名 ----------
+   部品の <style> が var(--bg-popup) のように参照している名前。値はトークンから導く。
+   (新しく書く CSS は上のトークンを直接使う) */
+:root {
+  --bg-secondary: rgb(var(--surface-muted) / var(--surface-muted-a, 1));
+  --bg-tertiary: rgb(var(--surface-raised) / var(--surface-raised-a, 1));
+  --text-primary: rgb(var(--fg));
+  --text-secondary: rgb(var(--fg-muted));
+  --border-color: rgb(var(--border) / var(--border-a, 1));
+  --hover-bg: rgb(var(--row-hover) / var(--row-hover-a, 1));
+  --table-border: rgb(var(--table-line) / var(--table-line-a, 1));
+  --table-zebra-bg: rgb(var(--table-zebra) / var(--table-zebra-a, 1));
+  --table-accent: rgb(var(--accent));
+  --bg-popup: rgb(var(--popup-bg));
+  --text-popup: rgb(var(--panel-fg));
+  --border-popup: rgb(var(--border) / var(--border-a, 1));
+  --bg-popup-hover: rgb(var(--popup-hover) / var(--popup-hover-a, 1));
+  --bg-row-assigned: rgb(var(--row-assigned-bg));
+  --text-row-assigned: rgb(var(--panel-fg));
+  --bg-row-preserve: rgb(var(--row-preserve-bg));
+  --text-row-preserve: rgb(var(--row-preserve-fg));
+  --bg-modal: rgb(var(--panel));
+  --text-modal: rgb(var(--panel-fg));
+}
+
+/* ========================================
+   全体
+   ======================================== */
+
+/* body とアプリのルート。テーマの背景・文字色を敷く */
+[data-theme] body,
+[data-theme] .app-container {
+  min-height: 100vh;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
+  background: var(--page-bg);
+  color: rgb(var(--fg));
+}
+
+/* ========================================
+   要素・クラスに直接かかるルール
+   (旧 main.css の .theme-X ... と同じ詳細度・!important)
+   ======================================== */
+
+/* 罫線 */
+[data-theme] .border {
+  border-color: rgb(var(--border) / var(--border-a, 1)) !important;
+}
+
+/* 艦種ボタンの帯 */
+[data-theme] .tabs-container {
+  background: rgb(var(--tabs-bg) / var(--tabs-bg-a, 1)) !important;
+  border-color: rgb(var(--border) / var(--border-a, 1)) !important;
+}
+
+/* 表: 横罫線 + 縞(縦罫線なし)。AttackTable(.sp-attack-table)は格子を残す */
+[data-theme] table {
+  border-color: rgb(var(--table-line) / var(--table-line-a, 1)) !important;
+  background: transparent;
+}
+
+[data-theme] th {
+  background-color: rgb(var(--table-head-bg) / var(--table-head-bg-a, 1)) !important;
+  color: rgb(var(--table-head-fg)) !important;
+  border-color: rgb(var(--table-line) / var(--table-line-a, 1)) !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* AttackTable のセルは全テーマで黒文字 */
+[data-theme] .sp-attack-table td {
+  color: #111827 !important;
+  border-color: rgb(var(--table-line) / var(--table-line-a, 1)) !important;
+}
+
+/* それ以外の表は本文色 */
+[data-theme] td {
+  color: rgb(var(--fg)) !important;
+  border-color: rgb(var(--table-line) / var(--table-line-a, 1)) !important;
+}
+
+[data-theme] tbody tr:hover {
+  background-color: rgb(var(--row-hover) / var(--row-hover-a, 1)) !important;
+  transition: background-color 80ms ease;
+}
+
+/* 入力欄 */
+[data-theme] select,
+[data-theme] input {
+  background-color: rgb(var(--surface-muted) / var(--surface-muted-a, 1)) !important;
+  color: rgb(var(--fg)) !important;
+  border-color: rgb(var(--border) / var(--border-a, 1)) !important;
+}
+
+/* ========================================
+   クラスが要素ルールに勝つ組み合わせ
+   旧 main.css では `.theme-X .bg-white` などのクラス規則 (0,2,0) が
+   th / td / input の規則 (0,1,1) より強かった。トークンのクラスに
+   置き換えても同じ勝ち負けにするため、(0,2,1) で明示する。
+   ======================================== */
+
+/* AttackTable(.sp-attack-table)の td は上の黒文字規則が勝つので除く */
+[data-theme] table:not(.sp-attack-table) td.text-fg-muted {
+  color: rgb(var(--fg-muted)) !important;
+}
+
+[data-theme] input.bg-surface {
+  background-color: rgb(var(--surface) / var(--surface-a, 1)) !important;
+}

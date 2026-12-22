@@ -1,8 +1,6 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { db } from '@/firebase'
-import { collection, query, where } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadEventMaster } from '@/utils/masterData'
 
 // 装備1件。Firestore の eqattack 1ドキュメントに対応する。
 export interface EqItem {
@@ -72,14 +70,13 @@ export function useEquipmentAttack(selectedEventId: Ref<number | null>, active?:
     if (!eventId) return
     loading.value = true
     try {
-      const [itemSnap, rateSnap, mapSnap] = await Promise.all([
-        getDocsCached(`eqattack:${eventId}`, query(collection(db, 'eqattack'), where('eventId', '==', eventId))),
-        getDocsCached(`eqrate:${eventId}`, query(collection(db, 'eqrate'), where('eventId', '==', eventId))),
-        getDocsCached(`eventmap:${eventId}`, query(collection(db, 'eventmap'), where('eventId', '==', eventId))),
+      const [itemDocs, rateDocs, mapDocs] = await Promise.all([
+        loadEventMaster('eqattack', eventId),
+        loadEventMaster('eqrate', eventId),
+        loadEventMaster('eventmap', eventId),
       ])
 
-      items.value = itemSnap.docs.map((doc) => {
-        const d = doc.data()
+      items.value = itemDocs.map((d) => {
         const stats: Record<string, number> = {}
         for (const s of EQ_STATS) if (typeof d[s] === 'number') stats[s] = d[s]
         return {
@@ -94,8 +91,7 @@ export function useEquipmentAttack(selectedEventId: Ref<number | null>, active?:
         }
       })
 
-      rates.value = rateSnap.docs.map((doc) => {
-        const d = doc.data()
+      rates.value = rateDocs.map((d) => {
         const byMapId: Record<number, number> = {}
         for (const [k, v] of Object.entries(d)) {
           const m = /^mapId_(\d+)$/.exec(k)
@@ -104,8 +100,7 @@ export function useEquipmentAttack(selectedEventId: Ref<number | null>, active?:
         return { grp: d.grp ?? '', slot: d.slot ?? '', count: Number(d.count ?? 1), byMapId }
       })
 
-      maps.value = mapSnap.docs
-        .map((doc) => doc.data() as EqMap)
+      maps.value = [...(mapDocs as EqMap[])]
         .sort((a, b) => a.mapId - b.mapId)
 
       loadedEventId.value = eventId

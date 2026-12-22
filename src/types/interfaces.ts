@@ -140,6 +140,7 @@ export interface ShipVariantOverride {
 // 公開QAデータ
 export interface QA {
   id?: string
+  qa_id?: number // Q&A の番号(シートの自然キー)
   qa_category: number
   qa_status: number
   qa_createDate: unknown // Firestore Timestamp

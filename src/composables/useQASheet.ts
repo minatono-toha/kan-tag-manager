@@ -1,7 +1,6 @@
 import { ref, computed } from 'vue'
-import { db } from '@/firebase'
-import { collection, query, orderBy } from 'firebase/firestore'
-import { getDocsCached } from '@/utils/firestoreCache'
+import { loadMaster } from '@/utils/masterData'
+import { toJsDate } from '@/utils/date'
 import type { QA } from '@/types/interfaces'
 
 export function useQASheet() {
@@ -16,12 +15,11 @@ export function useQASheet() {
 
     try {
       loading.value = true
-      const q = query(collection(db, 'qasheet'), orderBy('qa_createDate', 'desc'))
-      const snap = await getDocsCached('qasheet', q)
-      qas.value = snap.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as QA[]
+      // 記載日の新しい順。描画用の key は qa_id(未設定ならシートの id 列 = 移行元の Firestore ドキュメントID)
+      const time = (qa: QA) => toJsDate(qa.qa_createDate)?.getTime() ?? 0
+      qas.value = ((await loadMaster('qasheet')) as (QA & { _id?: string })[])
+        .map(({ _id, ...qa }) => ({ ...qa, id: String(qa.qa_id ?? _id) }))
+        .sort((a, b) => time(b) - time(a))
     } catch (error) {
       console.error('Failed to fetch QAs:', error)
     } finally {

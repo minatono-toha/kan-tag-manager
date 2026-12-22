@@ -6,20 +6,17 @@
       @click.self="$emit('close')"
     >
       <div
-        class="rounded-lg shadow-xl w-[900px] h-[700px] flex flex-col overflow-hidden transition-colors duration-200"
-        :class="theme !== 'light' ? 'bg-gray-800' : 'bg-white'"
+        class="rounded-lg shadow-xl w-[900px] h-[700px] flex flex-col overflow-hidden transition-colors duration-200 bg-panel"
         @click.stop
       >
         <!-- Header -->
         <div
-          class="px-6 py-4 border-b flex justify-between items-center flex-none"
-          :class="theme !== 'light' ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'"
+          class="px-6 py-4 border-b flex justify-between items-center flex-none bg-panel-head border-panel-line"
         >
-          <h2 class="text-xl font-bold" :class="theme !== 'light' ? 'text-white' : 'text-gray-800'">公開QA</h2>
+          <h2 class="text-xl font-bold text-fg">公開QA</h2>
           <button
             @click="$emit('close')"
-            class="transition-colors"
-            :class="theme !== 'light' ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:text-gray-700'"
+            class="transition-colors text-fg-subtle hover:text-fg-subtle-hover"
           >
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -30,12 +27,10 @@
         <div class="flex flex-1 overflow-hidden">
           <!-- Sidebar: Categories -->
           <div
-            class="w-48 border-r p-4 overflow-y-auto"
-            :class="theme !== 'light' ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'"
+            class="w-48 border-r p-4 overflow-y-auto bg-panel-head border-panel-line"
           >
             <h3
-              class="text-xs font-semibold uppercase tracking-wider mb-3"
-              :class="theme !== 'light' ? 'text-gray-400' : 'text-gray-500'"
+              class="text-xs font-semibold uppercase tracking-wider mb-3 text-fg-subtle"
             >
               カテゴリ
             </h3>
@@ -47,7 +42,7 @@
                 class="w-full text-left px-3 py-2 rounded-md text-sm transition-colors"
                 :class="selectedCategory === cat.id
                   ? 'bg-blue-600 text-white font-medium'
-                  : (theme !== 'light' ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-600 hover:bg-gray-200')"
+                  : 'text-fg-soft hover:bg-panel-hover'"
               >
                 {{ cat.name }}
               </button>
@@ -58,8 +53,7 @@
           <div class="flex-1 flex flex-col overflow-hidden">
              <!-- Search Bar Area -->
             <div
-              class="px-6 py-3 border-b flex justify-end"
-              :class="theme !== 'light' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'"
+              class="px-6 py-3 border-b flex justify-end bg-panel border-panel-line"
             >
               <div class="relative w-[30%] min-w-[200px]">
                 <input
@@ -67,10 +61,7 @@
                   v-model="internalSearchQuery"
                   @input="handleSearch"
                   placeholder="検索..."
-                  class="w-full pl-8 pr-4 py-1.5 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                  :class="theme !== 'light'
-                    ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
-                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'"
+                  class="w-full pl-8 pr-4 py-1.5 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder-gray-400"
                 />
                 <div class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -82,16 +73,14 @@
 
             <!-- QA List -->
             <div
-              class="flex-1 p-6 overflow-y-auto"
-              :class="theme !== 'light' ? 'bg-gray-900/50' : 'bg-gray-100'"
+              class="flex-1 p-6 overflow-y-auto bg-panel-well"
             >
               <div v-if="loading" class="flex justify-center items-center h-32">
                 <div class="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
               </div>
               <div
                 v-else-if="filteredQAs.length === 0"
-                class="text-center py-12"
-                :class="theme !== 'light' ? 'text-gray-400' : 'text-gray-500'"
+                class="text-center py-12 text-fg-subtle"
               >
                 該当するQAが見つかりませんでした
               </div>
@@ -99,18 +88,14 @@
                 <div
                   v-for="qa in filteredQAs"
                   :key="qa.id"
-                  class="rounded-lg shadow-sm border overflow-hidden flex flex-col"
-                  :class="theme !== 'light' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'"
+                  class="rounded-lg shadow-sm border overflow-hidden flex flex-col bg-panel"
                 >
                   <!-- Header: Status, Category, Date -->
                   <div
-                    class="p-4 pb-2 flex justify-between items-center text-xs"
-                    :class="theme !== 'light' ? 'bg-gray-800' : 'bg-white'"
+                    class="p-4 pb-2 flex justify-between items-center text-xs bg-panel"
                   >
                     <div class="flex items-center gap-2">
-                      <span class="px-2 py-0.5 rounded font-medium"
-                        :class="theme !== 'light' ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-600'"
-                      >
+                      <span class="px-2 py-0.5 rounded font-medium bg-panel-line text-fg-soft">
                         {{ getCategoryName(qa.qa_category) }}
                       </span>
                       <span
@@ -120,21 +105,19 @@
                         {{ getStatusName(qa.qa_status) }}
                       </span>
                     </div>
-                    <div :class="theme !== 'light' ? 'text-gray-400' : 'text-gray-500'">
+                    <div class="text-fg-subtle">
                       記載日：{{ formatDate(qa.qa_createDate) }}
                     </div>
                   </div>
 
                   <!-- Question Row -->
                   <div
-                    class="px-4 pb-4 border-b flex items-start gap-3"
-                    :class="theme !== 'light' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'"
+                    class="px-4 pb-4 border-b flex items-start gap-3 bg-panel border-panel-line"
                   >
                     <span class="inline-flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full bg-blue-100 text-blue-600 font-bold text-xs">Q</span>
                     <div class="flex-1 pt-1">
                       <p
-                        class="font-medium whitespace-pre-wrap"
-                        :class="theme !== 'light' ? 'text-white' : 'text-gray-900'"
+                        class="font-medium whitespace-pre-wrap text-fg"
                       >
                         {{ qa.qa_question }}
                       </p>
@@ -143,13 +126,11 @@
 
                   <!-- Answer -->
                   <div
-                    class="p-4 flex items-start gap-3 border-t"
-                    :class="theme !== 'light' ? 'bg-gray-700/50 border-gray-700' : 'bg-gray-50 border-gray-100'"
+                    class="p-4 flex items-start gap-3 border-t bg-panel-answer border-panel-line"
                   >
                     <span class="inline-flex flex-shrink-0 items-center justify-center h-6 w-6 rounded-full bg-green-100 text-green-600 font-bold text-xs">A</span>
                     <div
-                      class="flex-1 pt-1 whitespace-pre-wrap"
-                      :class="theme !== 'light' ? 'text-gray-300' : 'text-gray-700'"
+                      class="flex-1 pt-1 whitespace-pre-wrap text-fg"
                     >
                       {{ qa.qa_answer || '回答をお待ちください' }}
                     </div>
@@ -177,8 +158,8 @@ import { formatDate } from '@/utils/date'
 
 const props = defineProps<{
   visible: boolean
-  theme?: 'light' | 'dark' | 'gradient'
 }>()
+
 
 defineEmits<{
   (e: 'close'): void

@@ -97,7 +97,7 @@ describe('ShipListTable の対地装備列', () => {
   const lastFiltered = async (w: ReturnType<typeof render>) => {
     await new Promise((r) => setTimeout(r, 250)) // watchDebounced(150ms, maxWait 300ms)
     const events = w.emitted('filter-change')!
-    const [ships, isFiltering] = events[events.length - 1] as [ExpandedShip[], boolean]
+    const [ships, isFiltering] = events[events.length - 1] as [ExpandedShip[], boolean, boolean]
     return { names: ships.map((s) => s.name), isFiltering }
   }
 
@@ -131,5 +131,33 @@ describe('ShipListTable の対地装備列', () => {
     const { names } = await lastFiltered(w)
     expect(names).toContain('千歳')
     expect(names).not.toContain('能代改二')
+  })
+
+  it('resetKey が変わると列の絞り込みを解除する(データセットの切替時)', async () => {
+    const w = render()
+    await groundAtkPopup(w).vm.$emit('apply', ['大発系のみ'])
+    expect((await lastFiltered(w)).isFiltering).toBe(true)
+
+    await w.setProps({ resetKey: 1 })
+    const { names, isFiltering } = await lastFiltered(w)
+    expect(isFiltering).toBe(false)
+    expect(names).toHaveLength(6)
+    expect(groundAtkPopup(w).props('modelValue')).toEqual([])
+  })
+
+  it('艦名のみ表示に切り替えると、見えなくなった列の絞り込みを「○○でフィルタ中」と出す', async () => {
+    const w = render()
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
+
+    await groundAtkPopup(w).vm.$emit('apply', ['大発系のみ'])
+    await w.vm.$nextTick()
+    // 詳細表示では列の印で分かるので出さない
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
+
+    await w.setProps({ displayMode: 'nameOnly' })
+    expect(w.find('.hidden-filter-note').text()).toBe('対地装備でフィルタ中')
+
+    await w.setProps({ resetKey: 1 })
+    expect(w.find('.hidden-filter-note').exists()).toBe(false)
   })
 })

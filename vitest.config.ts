@@ -1,6 +1,5 @@
-import { fileURLToPath } from 'node:url'
 import { mergeConfig, defineConfig, configDefaults } from 'vitest/config'
-import viteConfig from './vite.config'
+import viteConfig from './vite.config.ts'
 
 export default mergeConfig(
   viteConfig,
@@ -9,7 +8,9 @@ export default mergeConfig(
       environment: 'jsdom',
       setupFiles: ['./vitest.setup.ts'],
       exclude: [...configDefaults.exclude, 'e2e/**'],
-      root: fileURLToPath(new URL('./', import.meta.url)),
+      // Windows で小文字ドライブレター(d:\)のパスから実行すると、変換結果のファイルキャッシュが
+      // 原因で vitest が失敗する(Cannot read properties of undefined (reading 'config'))ため無効化する。
+      fsModuleCache: false,
     },
   }),
 )

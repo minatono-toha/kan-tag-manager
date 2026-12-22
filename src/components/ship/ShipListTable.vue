@@ -1,181 +1,183 @@
 <template>
-  <div>
-    <!-- ヘッダ行は縦スクロールしないヘッダ帯へ送る。3表のヘッダが同じ flex 行に並ぶので
-         高さがブラウザ側で自動的に揃い、実測して配り直す必要がない。
-         送り先が無いとき(単体テスト等)はその場に描画する。 -->
-    <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
-      <table class="ship-list-table text-sm" :style="tableStyle">
-        <TableColgroup :widths="columnWidths" />
-        <thead class="bg-gray-100">
-        <tr>
-          <th v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top bg-gray-100">図鑑ID</th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="shipTypeFilter.length > 0 ? 'filter-active' : 'bg-gray-100'">
-            <div>艦種</div>
-            <span
-              @click="toggleShipTypeFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="shipTypeIconRef"
-            >
-              <SearchIcon v-if="shipTypeFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="searchQuery.trim() ? 'filter-active' : 'bg-gray-100'">
-            <div class="font-bold">艦名</div>
-            <!-- 注記は1行に収める。収まる幅は SHIP_LIST_COLUMNS.name で確保している。 -->
-            <div class="ship-name-note font-normal text-gray-500">
-              改装段階によって特攻倍率が変動する艦に※を付けています
-            </div>
-            <span
-              @click="toggleSearch($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="検索"
-              ref="searchIconRef"
-            >
-              <SearchIcon v-if="!searchQuery.trim()" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="classSearchQuery.trim() ? 'filter-active' : 'bg-gray-100'">
-            <div>艦型・艦番</div>
-            <span
-              @click="toggleClassSearch($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="検索"
-              ref="classSearchIconRef"
-            >
-              <SearchIcon v-if="!classSearchQuery.trim()" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="speedFilterValue ? 'filter-active' : 'bg-gray-100'">
-            <div>速力</div>
-            <span
-              @click="toggleSpeedFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="speedIconRef"
-            >
-              <SearchIcon v-if="!speedFilterValue" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="nationalityFilter.length > 0 ? 'filter-active' : 'bg-gray-100'">
-            <div>国籍</div>
-            <span
-              @click="toggleNationalityFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="nationalityIconRef"
-            >
-              <SearchIcon v-if="nationalityFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th v-if="displayMode === 'detail'" :style="{ ...cellStyle, ...headerStyle, boxSizing: 'border-box' }" class="border text-left align-top relative pb-6" :class="groundAtkFilter.length > 0 ? 'filter-active' : 'bg-gray-100'">
-            <div>対地装備</div>
-            <span
-              @click="toggleGroundAtkFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="groundAtkIconRef"
-            >
-              <SearchIcon v-if="groundAtkFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-        </tr>
-        </thead>
-      </table>
-    </Teleport>
+  <!-- 見出し部と本体部の外枠・colgroup・罫線は DataTable が描く。ここは各セルの中身だけを持つ。 -->
+  <DataTable
+    :widths="columnWidths"
+    :loading="loading"
+    table-class="ship-list-table"
+    row-lines
+    tall-head
+  >
+    <template #head>
+      <slot name="head" />
+    </template>
 
-    <div v-if="loading">読み込み中...</div>
-    <table v-else class="ship-list-table text-sm" :style="tableStyle">
-      <TableColgroup :widths="columnWidths" />
-      <tbody>
-        <tr
-          v-for="ship in ships"
-          :key="`${ship.orig}_${ship.shipIndex}`"
-          v-memo="[
-            ship.orig,
-            ship.shipIndex,
-            ship.ownershipCount,
-            getDisplayShip(ship).bannerId,
-            displayMode,
-            theme,
-            getRowClass(ship.orig, ship.shipIndex)
-          ]"
-          :style="{ ...rowStyle, ...rowBoxSizing }"
-          class="hover:bg-gray-100"
-          :class="getRowClass(ship.orig, ship.shipIndex)"
-        >
-          <td v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" :style="bodyCellStyle" class="border">{{ ship.libraryId }}</td>
-          <td v-if="displayMode === 'detail'" :style="bodyCellStyle" class="border">{{ getDisplayShip(ship).shipType }}</td>
-          <td :style="bodyCellStyle" class="border">
-            <div class="flex items-center gap-2">
-              <!-- Increment/Decrement buttons -->
-              <div class="flex flex-row gap-1" @click.stop>
-                <button
-                  @click="incrementShip(ship.orig)"
-                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-gray-500 hover:text-gray-700 leading-none"
-                  title="所持数+1"
-                >+</button>
-                <button
-                  @click="decrementShip(ship.orig)"
-                  class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-gray-500 hover:text-gray-700 leading-none"
-                  title="所持数-1"
-                >-</button>
-              </div>
-              <!-- Ship name with ownership indicators -->
-              <div class="flex-1 min-w-0 flex items-center justify-between">
-                 <!-- Name Display -->
-                 <!-- 列幅が固定なので、長い艦名は省略して隣の列を押し出さないようにする -->
-                 <div
-                   class="cursor-pointer flex-grow min-w-0 truncate"
-                   :title="getDisplayShip(ship).name"
-                   @click.stop="openModal(ship.orig, ship.shipIndex)"
-                 >
-                    <span :class="{ 'line-through text-gray-400': ship.ownershipCount === 0 }">
-                      {{ getDisplayShip(ship).name }}<template v-if="ship.isSpGroupSplit">※</template>
-                    </span>
-                    <span v-if="ship.ownershipCount === 0" class="text-gray-400 text-xs ml-1">(0隻:未着任)</span>
-                    <span v-else-if="ship.shipIndex > 0" class="text-gray-400 text-xs ml-1">({{ ship.shipIndex + 1 }}隻目)</span>
-                 </div>
-                 <!-- Variant Selector Toggle -->
-                 <span
-                    v-if="ship.ownershipCount > 0"
-                    @click.stop="toggleVariantPopup($event, ship)"
-                    class="cursor-pointer text-gray-500 hover:text-gray-700 select-none text-xs w-6 h-5 flex items-center justify-center"
-                    title="改装段階変更"
-                 >▼</span>
-              </div>
+    <template #above-table>
+      <!-- 艦名のみ表示では、詳細表示の列の絞り込みが見えなくなるので、何で絞り込み中かを出す -->
+      <div v-if="hiddenFilterNote" class="hidden-filter-note text-fg-muted">{{ hiddenFilterNote }}</div>
+    </template>
+
+    <template #thead>
+      <tr>
+        <th v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" class="border text-left align-top">図鑑ID</th>
+        <th v-if="displayMode === 'detail'" class="border text-left align-top relative" :class="{ 'filter-active': shipTypeFilter.length > 0 }">
+          <div>艦種</div>
+          <span
+            @click="toggleShipTypeFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="shipTypeIconRef"
+          >
+            <SearchIcon v-if="shipTypeFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th class="border text-left align-top relative" :class="{ 'filter-active': searchQuery.trim() }">
+          <div class="font-bold">艦名</div>
+          <!-- 注記は1行に収める。収まる幅は SHIP_LIST_COLUMNS.name で確保している。 -->
+          <div class="ship-name-note font-normal text-fg-muted">
+            改装段階によって特攻倍率が変動する艦に※を付けています
+          </div>
+          <span
+            @click="toggleSearch($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="検索"
+            ref="searchIconRef"
+          >
+            <SearchIcon v-if="!searchQuery.trim()" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th v-if="displayMode === 'detail'" class="border text-left align-top relative" :class="{ 'filter-active': classSearchQuery.trim() }">
+          <div>艦型・艦番</div>
+          <span
+            @click="toggleClassSearch($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="検索"
+            ref="classSearchIconRef"
+          >
+            <SearchIcon v-if="!classSearchQuery.trim()" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th v-if="displayMode === 'detail'" class="border text-left align-top relative" :class="{ 'filter-active': speedFilterValue }">
+          <div>速力</div>
+          <span
+            @click="toggleSpeedFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="speedIconRef"
+          >
+            <SearchIcon v-if="!speedFilterValue" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th v-if="displayMode === 'detail'" class="border text-left align-top relative" :class="{ 'filter-active': nationalityFilter.length > 0 }">
+          <div>国籍</div>
+          <span
+            @click="toggleNationalityFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="nationalityIconRef"
+          >
+            <SearchIcon v-if="nationalityFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th v-if="displayMode === 'detail'" class="border text-left align-top relative" :class="{ 'filter-active': groundAtkFilter.length > 0 }">
+          <div>対地装備</div>
+          <span
+            @click="toggleGroundAtkFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="groundAtkIconRef"
+          >
+            <SearchIcon v-if="groundAtkFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+      </tr>
+    </template>
+
+    <template #rows>
+      <tr
+        v-for="ship in ships"
+        :key="`${ship.orig}_${ship.shipIndex}`"
+        v-memo="[
+          ship.orig,
+          ship.shipIndex,
+          ship.ownershipCount,
+          getDisplayShip(ship).bannerId,
+          displayMode,
+          getRowClass(ship.orig, ship.shipIndex)
+        ]"
+        class="hover:bg-gray-100"
+        :class="getRowClass(ship.orig, ship.shipIndex)"
+      >
+        <td v-if="displayMode === 'detail' && SHOW_LIBRARY_ID" class="border">{{ ship.libraryId }}</td>
+        <td v-if="displayMode === 'detail'" class="border">{{ getDisplayShip(ship).shipType }}</td>
+        <td class="border">
+          <div class="flex items-center gap-2">
+            <!-- Increment/Decrement buttons -->
+            <div class="flex flex-row gap-1" @click.stop>
+              <button
+                @click="incrementShip(ship.orig)"
+                class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted hover:text-fg leading-none"
+                title="所持数+1"
+              >+</button>
+              <button
+                @click="decrementShip(ship.orig)"
+                class="w-[18px] h-5 flex items-center justify-center text-base font-bold text-fg-muted hover:text-fg leading-none"
+                title="所持数-1"
+              >-</button>
             </div>
-          </td>
-          <td v-if="displayMode === 'detail'" :style="bodyCellStyle" class="border">{{ ship.class }}</td>
-          <td v-if="displayMode === 'detail'" :style="bodyCellStyle" class="border">{{ ship.speed }}</td>
-          <td v-if="displayMode === 'detail'" :style="bodyCellStyle" class="border">
-            <span class="inline-flex items-center gap-1">
-              <img
-                v-if="nationalityFlagSrc(getDisplayShip(ship).nationality)"
-                :src="nationalityFlagSrc(getDisplayShip(ship).nationality)"
-                :alt="getDisplayShip(ship).nationality"
-                class="w-4 h-3 flex-none border border-gray-300"
-              />
-              {{ getDisplayShip(ship).nationality || '-' }}
-            </span>
-          </td>
-          <td v-if="displayMode === 'detail'" :style="bodyCellStyle" class="border">{{ groundAtkLabel(getDisplayShip(ship)) }}</td>
-        </tr>
-        <!-- 該当なしの行も通常の行と同じ高さにする(他の2表と行がずれるため、
-             余白を足して高くしない) -->
-        <tr v-if="filteredShips.length === 0" :style="{ ...rowStyle, ...rowBoxSizing }">
-          <td :colspan="columnCount" :style="bodyCellStyle" class="border text-center text-gray-500">
-            {{ emptyStateMessage }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            <!-- Ship name with ownership indicators -->
+            <div class="flex-1 min-w-0 flex items-center justify-between">
+               <!-- Name Display -->
+               <!-- 列幅が固定なので、長い艦名は省略して隣の列を押し出さないようにする -->
+               <div
+                 class="cursor-pointer flex-grow min-w-0 truncate"
+                 :title="getDisplayShip(ship).name"
+                 @click.stop="openModal(ship.orig, ship.shipIndex)"
+               >
+                  <span :class="{ 'line-through text-gray-400': ship.ownershipCount === 0 }">
+                    {{ getDisplayShip(ship).name }}<template v-if="ship.isSpGroupSplit">※</template>
+                  </span>
+                  <span v-if="ship.ownershipCount === 0" class="text-gray-400 text-xs ml-1">(0隻:未着任)</span>
+                  <span v-else-if="ship.shipIndex > 0" class="text-gray-400 text-xs ml-1">({{ ship.shipIndex + 1 }}隻目)</span>
+               </div>
+               <!-- Variant Selector Toggle -->
+               <span
+                  v-if="ship.ownershipCount > 0"
+                  @click.stop="toggleVariantPopup($event, ship)"
+                  class="cursor-pointer text-fg-muted hover:text-fg select-none text-xs w-6 h-5 flex items-center justify-center"
+                  title="改装段階変更"
+               >▼</span>
+            </div>
+          </div>
+        </td>
+        <td v-if="displayMode === 'detail'" class="border">{{ ship.class }}</td>
+        <td v-if="displayMode === 'detail'" class="border">{{ ship.speed }}</td>
+        <td v-if="displayMode === 'detail'" class="border">
+          <span class="inline-flex items-center gap-1">
+            <img
+              v-if="nationalityFlagSrc(getDisplayShip(ship).nationality)"
+              :src="nationalityFlagSrc(getDisplayShip(ship).nationality)"
+              :alt="getDisplayShip(ship).nationality"
+              class="w-4 h-3 flex-none border border-gray-300"
+            />
+            {{ getDisplayShip(ship).nationality || '-' }}
+          </span>
+        </td>
+        <td v-if="displayMode === 'detail'" class="border">{{ groundAtkLabel(getDisplayShip(ship)) }}</td>
+      </tr>
+      <!-- 該当なしの行も通常の行と同じ高さにする(他の2表と行がずれるため、
+           余白を足して高くしない) -->
+      <tr v-if="filteredShips.length === 0">
+        <td :colspan="columnCount" class="border text-center text-fg-muted">
+          {{ emptyStateMessage }}
+        </td>
+      </tr>
+    </template>
 
     <!-- Filter Popups using common component -->
     <FilterPopup
@@ -302,22 +304,19 @@
         {{ tooltipState.content }}
       </div>
     </Teleport>
-  </div>
+  </DataTable>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import type { CSSProperties } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import type { Ship, ExpandedShip, TagManagement } from '@/types/interfaces'
-import { TABLE_STYLE } from '@/constants/tableStyle'
 import {
   SHIP_LIST_COLUMNS,
   SHOW_LIBRARY_ID,
   visibleShipListColumns,
-  shipListTableWidth,
 } from '@/constants/shipListColumns'
-import TableColgroup from '@/components/common/TableColgroup.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import FilterPopup from '@/components/common/FilterPopup.vue'
 import SearchIcon from '@/components/common/SearchIcon.vue'
 import FilterIcon from '@/components/common/FilterIcon.vue'
@@ -332,21 +331,19 @@ import { GROUND_ATK_LABELS, groundAtkLabel } from '@/constants/groundAtk'
 const props = withDefaults(defineProps<{
   ships: ExpandedShip[]
   loading?: boolean
-  // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
-  headerTarget?: string | null
   hasFiltersSelected: boolean
   displayMode: 'detail' | 'nameOnly'
   selectedEventId: number | null
   tagManagementData: Map<string, TagManagement>
-  theme?: 'light' | 'dark' | 'gradient'
   allShips?: Ship[]
   variantMap: Map<string, number>
   showUnownedShips: boolean
   sourceShips: ExpandedShip[]
+  // 値が変わったら列の絞り込みをすべて解除する(データセットの切替時に App が増やす)
+  resetKey?: number
 }>(), {
-  theme: 'light',
-  headerTarget: null,
-  allShips: () => []
+  allShips: () => [],
+  resetKey: 0,
 })
 
 const emit = defineEmits<{
@@ -454,6 +451,19 @@ const closeAllPopups = () => {
   filterManager.closeAll()
   showVariantPopup.value = false
 }
+
+watch(
+  () => props.resetKey,
+  () => {
+    closeAllPopups()
+    searchQuery.value = ''
+    classSearchQuery.value = ''
+    speedFilterValue.value = ''
+    shipTypeFilter.value = []
+    nationalityFilter.value = []
+    groundAtkFilter.value = []
+  },
+)
 
 // Variant Selection Logic
 // spGroupForeign: 特攻グループ分割で別行に切り出された艦(=クリックしても選べない)。
@@ -781,117 +791,27 @@ const getRowClass = (orig: number, shipIndex: number) => {
   return ''
 }
 
-const rowBoxSizing: CSSProperties = { boxSizing: 'border-box' }
-
-const rowStyle: CSSProperties = {
-  height: `${TABLE_STYLE.rowHeight}px`,
-  fontSize: TABLE_STYLE.fontSize,
-}
-
-const cellStyle = {
-  padding: TABLE_STYLE.padding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-
-// 表本体は縦方向の余白を詰める(タイトル行は cellStyle のまま)
-const bodyCellStyle = {
-  padding: TABLE_STYLE.bodyPadding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-
-// table-cell の height は「下限」として働く。3表とも同じ下限を使うので、
-// 内容が短いヘッダ同士でも高さが揃う。内容が高ければその分だけ自然に伸びる。
-const headerStyle: CSSProperties = {
-  height: `${TABLE_STYLE.headerHeight}px`,
-  fontSize: TABLE_STYLE.fontSize,
-  boxSizing: 'border-box',
-}
-
 // ヘッダ用と本体用の2つのテーブルに同じ列幅を与える(表を分けた以上 auto は使えない)
+// 艦名のみ表示で見えなくなる列のうち、絞り込み中のもの(列の並び順)
+const hiddenFilterNote = computed(() => {
+  if (props.displayMode !== 'nameOnly') return ''
+  const labels = [
+    shipTypeFilter.value.length > 0 && '艦種',
+    classSearchQuery.value.trim() && '艦型・艦番',
+    speedFilterValue.value && '速力',
+    nationalityFilter.value.length > 0 && '国籍',
+    groundAtkFilter.value.length > 0 && '対地装備',
+  ].filter((l): l is string => Boolean(l))
+  return labels.length > 0 ? `${labels.join('・')}でフィルタ中` : ''
+})
+
 const columnWidths = computed(() =>
   visibleShipListColumns(props.displayMode, SHOW_LIBRARY_ID).map((key) => SHIP_LIST_COLUMNS[key]),
 )
-const tableStyle = computed<CSSProperties>(() => ({
-  tableLayout: 'fixed',
-  width: `${shipListTableWidth(props.displayMode, SHOW_LIBRARY_ID)}px`,
-}))
 </script>
 
 <style scoped>
-/* Refined: horizontal row dividers only, zebra striping, no vertical borders */
-/* overflow:hidden は使わない。祖先に overflow が付くと子孫の position:sticky が
-   効かなくなり、ヘッダのスクロール固定が死ぬため。
-   罫線はすべて inset shadow で描くので、border-collapse は separate + spacing 0 で足りる
-   (collapse は sticky なヘッダで罫線が消える不具合があるため避ける)。 */
-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 0 !important;
-  box-shadow: 0 0 0 1px var(--table-border, #e5e7eb);
-}
-
-th, td {
-  border: 0 !important;
-}
-
-/* ヘッダの罫線は inset shadow で描く(sticky でスクロールしても消えない)。
-   3本を別々のカスタムプロパティに分けているのは、高さ揃えの詰め物行が入って
-   「最終行かどうか」が変わっても、規則ごとの詳細度を気にせず合成できるようにするため。 */
-thead th {
-  box-shadow:
-    var(--th-accent, 0 0 0 0 transparent),
-    var(--th-bottom, 0 0 0 0 transparent),
-    var(--th-right, 0 0 0 0 transparent);
-}
-
-/* 下端はヘッダの最終行だけが描く。詰め物行があるときはそちらが担当する。 */
-thead tr:last-child th {
-  --th-bottom: inset 0 -1px 0 var(--table-border, #e5e7eb);
-}
-
-thead th:not(:last-child) {
-  --th-right: inset -1px 0 0 var(--table-border, #e5e7eb);
-}
-
-/* Horizontal row separators */
-tbody tr {
-  box-shadow: inset 0 -1px 0 var(--table-border, #e5e7eb);
-}
-
-tbody tr:last-child {
-  box-shadow: none;
-}
-
-/* Faint vertical column separators (skip last column to avoid doubling table edge) */
-tbody td:not(:last-child) {
-  box-shadow: inset -1px 0 0 var(--table-border, #e5e7eb);
-}
-
-/* Zebra striping for additional column tracking */
-tbody tr:nth-child(even):not(.row-assigned):not(.row-preserve) {
-  background-color: var(--table-zebra-bg, #fafbfc);
-}
-
-.row-assigned {
-  background-color: var(--bg-row-assigned) !important;
-  color: var(--text-row-assigned) !important;
-  box-shadow:
-    inset 3px 0 0 var(--table-accent, #6366f1),
-    inset 0 -1px 0 var(--table-border, #e5e7eb) !important;
-}
-
-.row-preserve {
-  background-color: var(--bg-row-preserve) !important;
-  color: var(--text-row-preserve) !important;
-  box-shadow:
-    inset 3px 0 0 #3b82f6,
-    inset 0 -1px 0 var(--table-border, #e5e7eb) !important;
-}
-
-/* Active filter column: top accent bar instead of full-cell shading */
-thead th.filter-active {
-  --th-accent: inset 0 2px 0 var(--table-accent, #6366f1);
-}
+/* 表の外枠・罫線・縞・行色は DataTable が持つ。ここは艦船情報表だけの部分。 */
 
 /* 列幅が固定なので、収まらない内容はセル内で省略する(隣の列を押し出さない) */
 tbody td {
@@ -901,6 +821,16 @@ tbody td {
 
 /* 艦名ヘッダの注記(※の説明)。本文より一段階小さく、1行に収める。
    収まる幅は SHIP_LIST_COLUMNS.name 側で確保しているので、ここでは折り返さない。 */
+.hidden-filter-note {
+  position: absolute;
+  bottom: 100%;
+  left: 8px;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .ship-name-note {
   font-size: 10px;
   line-height: 1.25;

@@ -8,16 +8,16 @@ const userShips: UserShip[] = []
 const eventTags: TagManagement[] = []
 
 vi.mock('@/utils/indexedDB', () => ({
-  setActiveDBName: vi.fn(),
-  getActiveDBName: vi.fn(() => 'KanTagManagerDB'),
-  resetDBConnection: vi.fn(),
+  getActiveDatasetId: vi.fn(async () => 'ds1'),
+  setActiveDatasetId: vi.fn(async () => undefined),
+  listDatasets: vi.fn(async () => []),
+  putDataset: vi.fn(async () => undefined),
+  deleteDatasetData: vi.fn(async () => undefined),
   getAllTagManagementForEvent: vi.fn(async () => eventTags),
-  deleteDatabase: vi.fn(),
   initDB: vi.fn(async () => undefined),
   getAllUserShips: vi.fn(async () => userShips),
-  saveUserShipsBulk: vi.fn(),
-  saveTagManagementBulk: (...args: unknown[]) => saveTagManagementBulk(...args),
-  clearStores: vi.fn(),
+  replaceDatasetData: (_id: string, data: { tagManagement?: unknown[] }) =>
+    saveTagManagementBulk(data.tagManagement),
 }))
 
 import { useDatasetStore } from './datasetStore'

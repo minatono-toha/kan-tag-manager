@@ -1,20 +1,36 @@
 name: Deploy to GitHub Pages
 
+# スプレッドシートからデータを取得 → 検証 → ビルド → 公開。
+# 公開(deploy ジョブ)は main ブランチのときだけ。他のブランチでは検証とビルドまで行う。
+#
+# 起動のしかた
+#   - main / v2 への push
+#   - 手動: GitHub の Actions 画面、またはスプレッドシートの「サイトに反映」メニュー(scripts/apps-script/publish.gs)
+#
+# 必要な設定(リポジトリの Settings → Secrets and variables → Actions)
+#   - GCP_SA_KEY:     シートを閲覧できるサービスアカウントの鍵(JSON の中身)
+#   - SPREADSHEET_ID: 対象のスプレッドシートの ID
+# 公開先は Settings → Pages の Source を「GitHub Actions」にしておくこと。
+
 on:
   push:
     branches:
       - main
+      - v2
   workflow_dispatch:
 
 concurrency:
-  group: 'pages'
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://minatono-toha.github.io/kan-tag-manager
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v5
 
@@ -28,11 +44,39 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Authenticate to Google
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Pull data from the spreadsheet
+        run: npm run data:pull
+        env:
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+
+      # prebuild で検証(scripts/build-data.mjs)が走る。問題があればここで止まり、公開中のサイトはそのまま
       - name: Build
         run: npm run build
 
-      - name: Deploy
-        uses: peaceiris/actions-gh-pages@v3
+      - name: Summarize data changes
+        run: node scripts/data-diff.mjs --previous "$SITE_URL/data-snapshot.json" --snapshot dist/data-snapshot.json
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
+          path: ./dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

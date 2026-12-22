@@ -16,8 +16,7 @@
         </div>
         <div
           v-if="hasSpGroupSplit"
-          class="text-xs mb-2"
-          :class="theme !== 'light' ? 'text-gray-400' : 'text-gray-500'"
+          class="text-xs mb-2 text-fg-subtle"
         >
           {{ SP_GROUP_SPLIT_NOTE }}
         </div>
@@ -36,7 +35,6 @@
           :key="ship.bannerId"
           class="ship-item cursor-pointer"
           :class="[
-            shipItemClass,
             {
               'selected-variant': ship.bannerId === currentVariantId,
               'opacity-50 cursor-not-allowed': isDisplayShipDisabled(ship)
@@ -103,7 +101,7 @@
             </div>
           </div>
           <!-- 実装日は参考情報のため、バナーの左端に揃えて控えめな色で表示する -->
-          <p class="ship-added-at text-xs text-gray-500">
+          <p class="ship-added-at text-xs text-fg-muted">
             実装日: {{ ship.addSummaryJP || '未設定' }}
           </p>
         </li>
@@ -150,11 +148,13 @@
 
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue'
-import type { Ship, TagManagement } from '@/types/interfaces'
+import { storeToRefs } from 'pinia'
+import type { Ship } from '@/types/interfaces'
+import { useUiStore } from '@/stores/uiStore'
+import { useTagStore } from '@/stores/tagStore'
 import ShipCard from './ShipCard.vue'
 import ModalTagManagement from './ModalTagManagement.vue'
 import { isVariantDisabled } from '@/components/attack/SPAttackException'
-import { useTheme } from '@/composables/useTheme'
 import { useTooltip } from '@/composables/useTooltip'
 import { SP_GROUP_SPLIT_NOTE } from '@/utils/shipSort'
 import { nationalityFlagSrc } from '@/constants/nationalityFlags'
@@ -168,12 +168,6 @@ const props = withDefaults(defineProps<{
   selectedShipOrig: number | null
   modalShipIndex: number
   currentVariantId: number | null
-  selectedEventId: number | null
-  tagManagementData: Map<string, TagManagement>
-  stageOptions: string[]
-  stageTagMap: Record<string, { tagId: number; tagName: string; tagColor: string }[]>
-  tagMap: Record<number, { tagId: number; tagName: string; tagColor: string }>
-  updateTagManagement: (data: TagManagement) => Promise<void>
   // 未着任の艦の札を変更したとき、確認のうえ着任(所持数+1)させる。
   arriveShip: () => Promise<void>
   // このロットの系統が別の spGroupId に分割されている(=他行に別の改装段階がある)か。
@@ -189,7 +183,10 @@ const props = withDefaults(defineProps<{
   spGroupSiblings: () => []
 })
 
-const { theme } = useTheme()
+const { selectedEventId } = storeToRefs(useUiStore())
+const tagStore = useTagStore()
+const { tagManagementData, stageOptions, stageTagMap, tagMap } = storeToRefs(tagStore)
+const { updateTagManagement } = tagStore
 
 const emit = defineEmits(['close', 'select-variant'])
 
@@ -200,13 +197,6 @@ const filteredShips = ref<Ship[]>([])
 const cardModalVisible = ref(false)
 const cardBannerId = ref<number | null>(null)
 const showOnlySelected = ref(true)
-
-const shipItemClass = computed(() => {
-  if (theme.value === 'dark' || theme.value === 'gradient') {
-    return 'hover:bg-gray-700 text-gray-100 border-gray-600'
-  }
-  return 'hover:bg-blue-50 border-gray-200'
-})
 
 // Firestore由来のURLをそのままhrefに束縛しない(javascript:等のスキームを排除)
 const safeWikiUrl = (url?: string): string | undefined => {

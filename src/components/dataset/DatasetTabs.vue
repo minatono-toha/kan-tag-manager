@@ -1,11 +1,6 @@
 <template>
   <div
-    class="dataset-tabs-container border-b flex items-center px-4 pb-1 select-none transition-colors duration-300"
-    :class="[
-      theme === 'light' ? 'bg-gray-100 border-gray-300' :
-      theme === 'dark' ? 'bg-[#111827] border-gray-600' :
-      'bg-[rgba(30,58,138,0.8)] border-indigo-400/50'
-    ]"
+    class="dataset-tabs-container border-b flex items-center px-4 pb-1 select-none transition-colors duration-300 bg-tab-bar-bg border-tab-line"
   >
     <!-- Tabs List -->
     <div class="flex items-end overflow-x-auto w-full no-scrollbar">
@@ -14,16 +9,10 @@
         :key="ds.id"
         class="tab-item px-3 py-0.5 -ml-px rounded-b-md text-sm cursor-pointer border-b border-l border-r relative group flex items-center justify-between gap-2 transition-all duration-200"
         :class="[
-          theme === 'light' ? 'border-gray-300' :
-          theme === 'dark' ? 'border-gray-600' :
-          'border-indigo-400/50',
+          'border-tab-line',
           ds.id === datasetStore.activeDatasetId
-            ? (theme === 'light' ? 'bg-white font-medium z-10 -mt-[1px] border-t-white pt-1' :
-               theme === 'dark' ? 'bg-[#1f2937] font-medium z-10 -mt-[1px] border-t-[#1f2937] pt-1 text-white' :
-               'bg-[rgba(30,58,138,0.5)] font-medium z-10 -mt-[1px] border-t-[rgba(30,58,138,0.5)] pt-1 text-white')
-            : (theme === 'light' ? 'bg-gray-200 text-gray-600 hover:bg-gray-50' :
-               theme === 'dark' ? 'bg-gray-800/40 text-gray-400 hover:bg-gray-700/60' :
-               'bg-gray-800/40 text-gray-300 hover:bg-gray-700/60')
+            ? 'bg-surface font-medium z-10 -mt-[1px] border-t-surface pt-1 text-fg'
+            : 'bg-chip-bg text-tab-idle-fg hover:bg-chip-hover'
         ]"
         @click="switchDataset(ds.id)"
       >
@@ -39,7 +28,7 @@
           v-else
           :ref="el => { if (el) editInputRefs[ds.id] = el as HTMLInputElement }"
           v-model="editingName"
-          class="flex-1 min-w-0 px-1 py-0 text-sm border border-blue-400 rounded outline-none bg-white text-gray-900"
+          class="flex-1 min-w-0 px-1 py-0 text-sm border border-blue-400 rounded outline-none bg-surface text-gray-900"
           @keydown.enter="saveEdit"
           @keydown.esc="cancelEdit"
           @blur="cancelEdit"
@@ -76,31 +65,39 @@
       :initial-name="newDatasetName"
       @close="showNameModal = false"
       @confirm="handleCreateDataset"
-      :theme="theme"
     />
 
     <DatasetDeleteModal
       :visible="showDeleteModal"
       @close="showDeleteModal = false"
       @confirm="handleDeleteDataset"
-      :theme="theme"
     />
 
-    <DatasetSwitchModal
-      :visible="showSwitchModal"
-      @close="showSwitchModal = false"
-      @confirm="handleSwitchDataset"
-      :theme="theme"
-    />
+    <BaseDialog
+      :show="switchConfirmTargetId !== null"
+      title="データセットの切り替え"
+      message="データセットを切り替えると、表の絞り込みは解除されます。"
+      confirmText="切り替える"
+      cancelText="キャンセル"
+      @confirm="handleConfirmSwitch"
+      @cancel="switchConfirmTargetId = null"
+    >
+      <label class="filter-reset-suppress mt-3 flex items-center justify-center gap-2 text-sm text-fg-muted cursor-pointer">
+        <input v-model="suppressChecked" type="checkbox" />
+        今後表示しない
+      </label>
+    </BaseDialog>
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, onMounted, ref, computed, nextTick } from 'vue'
+<script setup lang="ts">
+import { onMounted, ref, computed, nextTick } from 'vue'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
 import DatasetDeleteModal from './DatasetDeleteModal.vue'
-import DatasetSwitchModal from './DatasetSwitchModal.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import { useUiStore } from '@/stores/uiStore'
+import { getPreference, setPreference } from '@/utils/indexedDB'
 import { formatTimestampName } from '@/utils/date'
 
 interface Dataset {
@@ -109,129 +106,123 @@ interface Dataset {
   createdAt: number
 }
 
-export default defineComponent({
-  name: 'DatasetTabs',
-  components: { DatasetNameModal, DatasetDeleteModal, DatasetSwitchModal },
-  props: {
-    theme: {
-      type: String,
-      default: 'light'
-    }
-  },
-  setup() {
-    const datasetStore = useDatasetStore()
-    const showNameModal = ref(false)
-    const newDatasetName = ref('')
-    const showDeleteModal = ref(false)
-    const showSwitchModal = ref(false)
-    const deleteTargetId = ref<string | null>(null)
-    const switchTargetId = ref<string | null>(null)
+const datasetStore = useDatasetStore()
+const ui = useUiStore()
+const showNameModal = ref(false)
+const newDatasetName = ref('')
+const showDeleteModal = ref(false)
+const deleteTargetId = ref<string | null>(null)
 
-    const editingDatasetId = ref<string | null>(null)
-    const editingName = ref('')
-    const editInputRefs = ref<Record<string, HTMLInputElement>>({})
+const editingDatasetId = ref<string | null>(null)
+const editingName = ref('')
+const editInputRefs = ref<Record<string, HTMLInputElement>>({})
 
-    // Guard to prevent multiple modals
-    const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value || showSwitchModal.value)
+// Guard to prevent multiple modals
+const isAnyModalOpen = computed(
+  () => showNameModal.value || showDeleteModal.value || switchConfirmTargetId.value !== null,
+)
 
-    onMounted(() => {
-       datasetStore.loadDatasets()
-    })
+onMounted(() => {
+   datasetStore.loadDatasets()
+})
 
-    const switchDataset = (id: string) => {
-      if (isAnyModalOpen.value) return
-      if (id === datasetStore.activeDatasetId) return
-      switchTargetId.value = id
-      showSwitchModal.value = true
-    }
+// 切替で表の絞り込みが解除されることの確認。絞り込み中のタブ切替のときだけ出す。
+// 「今後表示しない」は IndexedDB の利用者設定に保存する(全データセット共通)。
+const PREF_SUPPRESS_FILTER_RESET_NOTICE = 'suppressFilterResetNotice'
+const switchConfirmTargetId = ref<string | null>(null)
+const suppressChecked = ref(false)
 
-    const handleSwitchDataset = async () => {
-      if (switchTargetId.value) {
-        await datasetStore.switchDataset(switchTargetId.value)
-        showSwitchModal.value = false
-        switchTargetId.value = null
-        window.location.reload()
-      }
-    }
+const doSwitch = async (id: string) => {
+  if (id === datasetStore.activeDatasetId) return
+  try {
+    await datasetStore.switchDataset(id)
+  } catch (e) {
+    console.error('Failed to switch dataset:', e)
+  }
+}
 
-    const openAddModal = () => {
-      if (isAnyModalOpen.value) return
-      // 開いた時刻で作り直す(モーダルを開き直したら名前も今の時刻になる)
-      newDatasetName.value = formatTimestampName()
-      showNameModal.value = true
-    }
-
-    // Creating a new dataset automatically switches to it.
-    // We can reuse handleSwitchLogic or call store directly.
-    const handleCreateDataset = (name: string) => {
-      const id = datasetStore.addDataset(name)
-      showNameModal.value = false
-      // Auto switch
-      switchDataset(id)
-    }
-
-    const confirmDelete = (id: string) => {
-      if (isAnyModalOpen.value) return
-      deleteTargetId.value = id
-      showDeleteModal.value = true
-    }
-
-    const handleDeleteDataset = async () => {
-      if (deleteTargetId.value) {
-        const reloadNeeded = await datasetStore.deleteDataset(deleteTargetId.value)
-        showDeleteModal.value = false
-        deleteTargetId.value = null
-        if (reloadNeeded) window.location.reload()
-      }
-    }
-
-    const startEditing = (ds: Dataset) => {
-      editingDatasetId.value = ds.id
-      editingName.value = ds.name
-      nextTick(() => {
-        const input = editInputRefs.value[ds.id]
-        if (input) {
-          input.focus()
-          input.select()
-        }
-      })
-    }
-
-    const saveEdit = () => {
-      if (!editingDatasetId.value) return
-      const name = editingName.value.trim()
-      if (name && name !== datasetStore.datasets.find(d => d.id === editingDatasetId.value)?.name) {
-        datasetStore.renameDataset(editingDatasetId.value, name)
-      }
-      editingDatasetId.value = null
-    }
-
-    const cancelEdit = () => {
-      editingDatasetId.value = null
-    }
-
-    return {
-      datasetStore,
-      switchDataset,
-      openAddModal,
-      confirmDelete,
-      showNameModal,
-      newDatasetName,
-      handleCreateDataset,
-      showDeleteModal,
-      handleDeleteDataset,
-      showSwitchModal,
-      handleSwitchDataset,
-      isAnyModalOpen,
-      editingDatasetId,
-      editingName,
-      editInputRefs,
-      startEditing,
-      saveEdit,
-      cancelEdit
+// タブを押すとその場で切り替わる(ページは再読み込みしない)。
+const switchDataset = async (id: string) => {
+  if (isAnyModalOpen.value) return
+  if (id === datasetStore.activeDatasetId) return
+  if (ui.tableFilterActive) {
+    const suppressed = await getPreference<boolean>(PREF_SUPPRESS_FILTER_RESET_NOTICE).catch(() => false)
+    if (!suppressed) {
+      suppressChecked.value = false
+      switchConfirmTargetId.value = id
+      return
     }
   }
-})
+  await doSwitch(id)
+}
+
+const handleConfirmSwitch = async () => {
+  const id = switchConfirmTargetId.value
+  switchConfirmTargetId.value = null
+  if (!id) return
+  if (suppressChecked.value) {
+    await setPreference(PREF_SUPPRESS_FILTER_RESET_NOTICE, true).catch((e) =>
+      console.error('Failed to save preference:', e),
+    )
+  }
+  await doSwitch(id)
+}
+
+const openAddModal = () => {
+  if (isAnyModalOpen.value) return
+  // 開いた時刻で作り直す(モーダルを開き直したら名前も今の時刻になる)
+  newDatasetName.value = formatTimestampName()
+  showNameModal.value = true
+}
+
+// 新規作成したデータセットには自動で切り替わる。
+const handleCreateDataset = async (name: string) => {
+  const id = await datasetStore.addDataset(name)
+  showNameModal.value = false
+  // 作成を決めた時点で切替は避けられないので、絞り込みの確認は出さない
+  await doSwitch(id)
+}
+
+const confirmDelete = (id: string) => {
+  if (isAnyModalOpen.value) return
+  deleteTargetId.value = id
+  showDeleteModal.value = true
+}
+
+const handleDeleteDataset = async () => {
+  if (deleteTargetId.value) {
+    // 使用中のデータセットを消した場合も、残りへの切替は datasetStore が済ませる(再読み込み不要)。
+    await datasetStore.deleteDataset(deleteTargetId.value)
+    showDeleteModal.value = false
+    deleteTargetId.value = null
+  }
+}
+
+const startEditing = (ds: Dataset) => {
+  editingDatasetId.value = ds.id
+  editingName.value = ds.name
+  nextTick(() => {
+    const input = editInputRefs.value[ds.id]
+    if (input) {
+      input.focus()
+      input.select()
+    }
+  })
+}
+
+const saveEdit = async () => {
+  const id = editingDatasetId.value
+  if (!id) return
+  const name = editingName.value.trim()
+  editingDatasetId.value = null
+  if (name && name !== datasetStore.datasets.find(d => d.id === id)?.name) {
+    await datasetStore.renameDataset(id, name)
+  }
+}
+
+const cancelEdit = () => {
+  editingDatasetId.value = null
+}
 </script>
 
 <style scoped>

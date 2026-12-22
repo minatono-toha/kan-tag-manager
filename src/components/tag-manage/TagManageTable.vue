@@ -1,244 +1,237 @@
 <template>
-  <div>
-    <!-- ヘッダ行は縦スクロールしないヘッダ帯へ送る。3表のヘッダが同じ flex 行に並ぶので
-         高さがブラウザ側で自動的に揃い、実測して配り直す必要がない。
-         送り先が無いとき(単体テスト等)はその場に描画する。 -->
-    <Teleport :to="headerTarget || 'body'" :disabled="!headerTarget" defer>
-      <table class="tag-manage-table text-sm" :style="tableStyle">
-        <TableColgroup :widths="columnWidths" />
-        <thead class="bg-gray-100">
-        <tr>
-          <th
-            :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assigned') }"
-            class="border text-left align-top relative pb-6"
-            :class="assignedFilter !== null ? 'filter-active' : 'bg-gray-100'"
-          >
-            割当済
-            <span
-              @click="toggleAssignedFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="assignedIconRef"
-            >
-              <SearchIcon v-if="assignedFilter === null" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th
-            :style="{ ...cellStyle, ...headerStyle, ...columnWidth('preserve') }"
-            class="border text-left align-top relative pb-6"
-            :class="preserveFilter !== null ? 'filter-active' : 'bg-gray-100'"
-          >
-            温存
-            <span
-              @click="togglePreserveFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="preserveIconRef"
-            >
-              <SearchIcon v-if="preserveFilter === null" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th
-            :style="{ ...cellStyle, ...headerStyle, ...columnWidth('targetStage') }"
-            class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="targetStageFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
-            title="クリックで札順ソート(昇順→降順→解除)"
-            @click="handleHeaderSortClick($event, 'targetStage')"
-          >
-            割当先
-            <span v-if="tagSortColumn === 'targetStage'">{{ tagSortMark }}</span>
-            <span
-              @click="toggleTargetStageFilter($event)"
-              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="targetStageIconRef"
-            >
-              <SearchIcon v-if="targetStageFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th
-            :style="{ ...cellStyle, ...headerStyle, ...columnWidth('assignedTag') }"
-            class="border text-left align-top relative pb-6 cursor-pointer select-none"
-            :class="assignedTagFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
-            title="クリックで札順ソート(昇順→降順→解除)"
-            @click="handleHeaderSortClick($event, 'assignedTag')"
-          >
-            割当札
-            <span v-if="tagSortColumn === 'assignedTag'">{{ tagSortMark }}</span>
-            <span
-              @click="toggleAssignedTagFilter($event)"
-              class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="assignedTagIconRef"
-            >
-              <SearchIcon v-if="assignedTagFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-          <th
-            v-if="showComment"
-            :style="{ ...cellStyle, ...headerStyle, ...columnWidth('comment') }"
-            class="border text-left align-top relative pb-6"
-            :class="commentFilter.length > 0 ? 'filter-active' : 'bg-gray-100'"
-          >
-            コメント
-            <span
-              @click="toggleCommentFilter($event)"
-              class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-gray-500"
-              title="絞り込み"
-              ref="commentIconRef"
-            >
-              <SearchIcon v-if="commentFilter.length === 0" />
-              <FilterIcon v-else />
-            </span>
-          </th>
-        </tr>
-        </thead>
-      </table>
-    </Teleport>
+  <!-- 見出し部と本体部の外枠・colgroup・罫線は DataTable が描く。ここは各セルの中身だけを持つ。 -->
+  <DataTable
+    :widths="columnWidths"
+    :loading="loading"
+    table-class="tag-manage-table"
+    row-lines
+    tall-head
+  >
+    <template #head>
+      <slot name="head" />
+    </template>
 
-    <div v-if="loading" class="p-4">読み込み中...</div>
-    <table v-else class="tag-manage-table text-sm" :style="tableStyle">
-      <TableColgroup :widths="columnWidths" />
-      <tbody>
-        <tr
-          v-for="(ship, rowIndex) in displayedShips"
-          :key="`${ship.orig}_${ship.shipIndex}`"
-          v-memo="[
-            ship.orig,
-            ship.shipIndex,
-            ship.ownershipCount,
-            getTagData(ship.orig, ship.shipIndex).assigned,
-            getTagData(ship.orig, ship.shipIndex).preserve,
-            getTagData(ship.orig, ship.shipIndex).targetStage,
-            getTagData(ship.orig, ship.shipIndex).comment,
-            showComment,
-            theme,
-            getRowClass(ship.orig, ship.shipIndex),
-          ]"
-          :style="{ ...rowStyle, ...rowBoxSizing }"
-          class="hover:bg-gray-100"
-          :class="getRowClass(ship.orig, ship.shipIndex)"
-          @mouseenter="hoveredRowIndex = rowIndex"
-          @mouseleave="hoveredRowIndex === rowIndex && (hoveredRowIndex = null)"
+    <template #thead>
+      <tr>
+        <th
+          class="border text-left align-top relative"
+          :class="{ 'filter-active': assignedFilter !== null }"
         >
-          <!-- 割当済 -->
-          <td
-            :style="bodyCellStyle"
-            class="border text-center cursor-pointer"
-            @click="toggleAssigned(ship)"
+          割当済
+          <span
+            @click="toggleAssignedFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="assignedIconRef"
           >
-            <div
-              class="inline-flex items-center justify-center w-4 h-4 border border-black rounded-sm transition-colors mx-auto"
-              :class="[getTagData(ship.orig, ship.shipIndex).assigned ? 'bg-blue-500' : 'bg-white']"
+            <SearchIcon v-if="assignedFilter === null" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th
+          class="border text-left align-top relative"
+          :class="{ 'filter-active': preserveFilter !== null }"
+        >
+          温存
+          <span
+            @click="togglePreserveFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="preserveIconRef"
+          >
+            <SearchIcon v-if="preserveFilter === null" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th
+          class="border text-left align-top relative cursor-pointer select-none"
+          :class="{ 'filter-active': targetStageFilter.length > 0 }"
+          title="クリックで札順ソート(昇順→降順→解除)"
+          @click="handleHeaderSortClick($event, 'targetStage')"
+        >
+          割当先
+          <span v-if="tagSortColumn === 'targetStage'">{{ tagSortMark }}</span>
+          <span
+            @click="toggleTargetStageFilter($event)"
+            class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="targetStageIconRef"
+          >
+            <SearchIcon v-if="targetStageFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th
+          class="border text-left align-top relative cursor-pointer select-none"
+          :class="{ 'filter-active': assignedTagFilter.length > 0 }"
+          title="クリックで札順ソート(昇順→降順→解除)"
+          @click="handleHeaderSortClick($event, 'assignedTag')"
+        >
+          割当札
+          <span v-if="tagSortColumn === 'assignedTag'">{{ tagSortMark }}</span>
+          <span
+            @click="toggleAssignedTagFilter($event)"
+            class="filter-icon cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="assignedTagIconRef"
+          >
+            <SearchIcon v-if="assignedTagFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+        <th
+          v-if="showComment"
+          class="border text-left align-top relative"
+          :class="{ 'filter-active': commentFilter.length > 0 }"
+        >
+          コメント
+          <span
+            @click="toggleCommentFilter($event)"
+            class="cursor-pointer absolute bottom-1 right-1 hover:opacity-70 text-fg-muted"
+            title="絞り込み"
+            ref="commentIconRef"
+          >
+            <SearchIcon v-if="commentFilter.length === 0" />
+            <FilterIcon v-else />
+          </span>
+        </th>
+      </tr>
+    </template>
+
+    <template #loading>
+      <div class="p-4">読み込み中...</div>
+    </template>
+
+    <template #rows>
+      <tr
+        v-for="(ship, rowIndex) in displayedShips"
+        :key="`${ship.orig}_${ship.shipIndex}`"
+        v-memo="[
+          ship.orig,
+          ship.shipIndex,
+          ship.ownershipCount,
+          getTagData(ship.orig, ship.shipIndex).assigned,
+          getTagData(ship.orig, ship.shipIndex).preserve,
+          getTagData(ship.orig, ship.shipIndex).targetStage,
+          getTagData(ship.orig, ship.shipIndex).tagId,
+          getTagData(ship.orig, ship.shipIndex).comment,
+          showComment,
+          getRowClass(ship.orig, ship.shipIndex),
+        ]"
+        class="hover:bg-gray-100"
+        :class="getRowClass(ship.orig, ship.shipIndex)"
+        @mouseenter="hoveredRowIndex = rowIndex"
+        @mouseleave="hoveredRowIndex === rowIndex && (hoveredRowIndex = null)"
+      >
+        <!-- 割当済 -->
+        <td
+          class="border text-center cursor-pointer"
+          @click="toggleAssigned(ship)"
+        >
+          <div
+            class="inline-flex items-center justify-center w-4 h-4 border border-black rounded-sm transition-colors mx-auto"
+            :class="[getTagData(ship.orig, ship.shipIndex).assigned ? 'bg-blue-500' : 'bg-surface']"
+          >
+            <svg
+              v-if="getTagData(ship.orig, ship.shipIndex).assigned"
+              class="w-3 h-3 text-white"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
             >
-              <svg
-                v-if="getTagData(ship.orig, ship.shipIndex).assigned"
-                class="w-3 h-3 text-white"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="3"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-          </td>
-          <!-- 温存 -->
-          <td
-            :style="bodyCellStyle"
-            class="border text-center cursor-pointer"
-            @mouseenter="
-              getTagData(ship.orig, ship.shipIndex).assigned &&
-              handleMouseEnterWarning($event, '割当済の艦は温存できません')
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="3"
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+          </div>
+        </td>
+        <!-- 温存 -->
+        <td
+          class="border text-center cursor-pointer"
+          @mouseenter="
+            getTagData(ship.orig, ship.shipIndex).assigned &&
+            handleMouseEnterWarning($event, '割当済の艦は温存できません')
+          "
+          @mouseleave="handleMouseLeaveWarning"
+          @click="togglePreserve(ship)"
+        >
+          <div
+            class="inline-flex items-center justify-center w-4 h-4 border border-black rounded-sm transition-colors mx-auto"
+            :class="[
+              getTagData(ship.orig, ship.shipIndex).assigned
+                ? 'bg-gray-300'
+                : getTagData(ship.orig, ship.shipIndex).preserve
+                  ? 'bg-blue-500'
+                  : 'bg-surface',
+            ]"
+          >
+            <svg
+              v-if="getTagData(ship.orig, ship.shipIndex).preserve"
+              class="w-3 h-3 text-white"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="3"
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+          </div>
+        </td>
+        <!-- 割当先 -->
+        <td class="border text-center relative cell-clip">
+          <div
+            class="w-full h-full px-1 py-0 text-sm border-0 bg-transparent cursor-pointer flex items-center justify-center min-h-[20px] stage-trigger"
+            :style="{ fontSize: TABLE_STYLE.fontSize }"
+            @click="openStageSelector($event, ship)"
+          >
+            <span class="truncate" :title="getStageOnlyFromTargetStage(ship.orig, ship.shipIndex)">
+              {{ getStageOnlyFromTargetStage(ship.orig, ship.shipIndex) || '-' }}
+            </span>
+          </div>
+        </td>
+        <!-- 割当札 -->
+        <td
+          :style="getTagCellColorStyle(ship.orig, ship.shipIndex)"
+          class="border text-center text-xs cursor-help cell-clip"
+          @mouseenter="handleMouseEnterWarning($event, '割当札は割当先から選択')"
+          @mouseleave="handleMouseLeaveWarning"
+        >
+          {{ getTagNameForShip(ship.orig, ship.shipIndex) }}
+        </td>
+        <!-- コメント -->
+        <td v-if="showComment" class="border">
+          <input
+            type="text"
+            :value="getTagData(ship.orig, ship.shipIndex).comment"
+            @input="
+              handleCommentChange(
+                ship.orig,
+                ship.shipIndex,
+                ($event.target as HTMLInputElement).value,
+              )
             "
-            @mouseleave="handleMouseLeaveWarning"
-            @click="togglePreserve(ship)"
-          >
-            <div
-              class="inline-flex items-center justify-center w-4 h-4 border border-black rounded-sm transition-colors mx-auto"
-              :class="[
-                getTagData(ship.orig, ship.shipIndex).assigned
-                  ? 'bg-gray-300'
-                  : getTagData(ship.orig, ship.shipIndex).preserve
-                    ? 'bg-blue-500'
-                    : 'bg-white',
-              ]"
-            >
-              <svg
-                v-if="getTagData(ship.orig, ship.shipIndex).preserve"
-                class="w-3 h-3 text-white"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="3"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-          </td>
-          <!-- 割当先 -->
-          <td :style="bodyCellStyle" class="border text-center relative cell-clip">
-            <div
-              class="w-full h-full px-1 py-0 text-sm border-0 bg-transparent cursor-pointer flex items-center justify-center min-h-[20px] stage-trigger"
-              :style="{ fontSize: TABLE_STYLE.fontSize }"
-              @click="openStageSelector($event, ship)"
-            >
-              <span class="truncate" :title="getStageOnlyFromTargetStage(ship.orig, ship.shipIndex)">
-                {{ getStageOnlyFromTargetStage(ship.orig, ship.shipIndex) || '-' }}
-              </span>
-            </div>
-          </td>
-          <!-- 割当札 -->
-          <td
-            :style="{
-              ...bodyCellStyle,
-              ...getTagCellColorStyle(ship.orig, ship.shipIndex),
-            }"
-            class="border text-center text-xs cursor-help cell-clip"
-            @mouseenter="handleMouseEnterWarning($event, '割当札は割当先から選択')"
-            @mouseleave="handleMouseLeaveWarning"
-          >
-            {{ getTagNameForShip(ship.orig, ship.shipIndex) }}
-          </td>
-          <!-- コメント -->
-          <td v-if="showComment" :style="bodyCellStyle" class="border">
-            <input
-              type="text"
-              :value="getTagData(ship.orig, ship.shipIndex).comment"
-              @input="
-                handleCommentChange(
-                  ship.orig,
-                  ship.shipIndex,
-                  ($event.target as HTMLInputElement).value,
-                )
-              "
-              class="w-full px-1 py-0 text-sm border-0 bg-transparent"
-              :style="{ fontSize: TABLE_STYLE.fontSize }"
-              placeholder=""
-            />
-          </td>
-        </tr>
-        <tr v-if="displayedShips.length === 0" :style="rowStyle">
-          <td :style="bodyCellStyle" class="border text-center">-</td>
-          <td :style="bodyCellStyle" class="border text-center">-</td>
-          <td :style="bodyCellStyle" class="border text-center">-</td>
-          <td :style="bodyCellStyle" class="border text-center">-</td>
-          <td v-if="showComment" :style="bodyCellStyle" class="border text-center">-</td>
-        </tr>
-      </tbody>
-    </table>
+            class="w-full px-1 py-0 text-sm border-0 bg-transparent"
+            :style="{ fontSize: TABLE_STYLE.fontSize }"
+            placeholder=""
+          />
+        </td>
+      </tr>
+      <tr v-if="displayedShips.length === 0">
+        <td class="border text-center">-</td>
+        <td class="border text-center">-</td>
+        <td class="border text-center">-</td>
+        <td class="border text-center">-</td>
+        <td v-if="showComment" class="border text-center">-</td>
+      </tr>
+    </template>
+
 
     <!-- Filter Popups using common component -->
     <FilterPopup
@@ -402,7 +395,7 @@
         @click="applyStageSelection('')"
         @keydown.enter="applyStageSelection('')"
         @keydown.space.prevent="applyStageSelection('')"
-        class="px-2 py-1 cursor-pointer text-gray-500 text-xs popup-item focus:outline-none"
+        class="px-2 py-1 cursor-pointer text-fg-muted text-xs popup-item focus:outline-none"
         tabindex="0"
         @mouseenter="hoveredArea = null"
       >
@@ -425,7 +418,7 @@
     >
       <!-- ギミック用は海域を持たないので、2段目に札を直接並べる(札が無ければ '-') -->
       <template v-if="hoveredArea === GIMMICK_STAGE">
-        <div v-if="gimmickTags.length === 0" class="px-2 py-1 text-sm text-gray-500">-</div>
+        <div v-if="gimmickTags.length === 0" class="px-2 py-1 text-sm text-fg-muted">-</div>
         <div
           v-for="tag in gimmickTags"
           :key="tag.tagId"
@@ -520,7 +513,7 @@
       :message="confirmMessage"
       @confirm="handleConfirmKeyboardApply"
     />
-  </div>
+  </DataTable>
 </template>
 
 <script setup lang="ts">
@@ -528,13 +521,8 @@ import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import type { CSSProperties } from 'vue'
 import type { ExpandedShip, TagManagement } from '@/types/interfaces'
 import { TABLE_STYLE } from '@/constants/tableStyle'
-import {
-  TAG_MANAGE_COLUMNS,
-  tagManageTableWidth,
-  tagManageColumnWidths,
-  type TagManageColumn,
-} from '@/constants/tagManageColumns'
-import TableColgroup from '@/components/common/TableColgroup.vue'
+import { tagManageColumnWidths } from '@/constants/tagManageColumns'
+import DataTable from '@/components/common/DataTable.vue'
 import FilterPopup from '@/components/common/FilterPopup.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import SearchIcon from '@/components/common/SearchIcon.vue'
@@ -542,7 +530,8 @@ import FilterIcon from '@/components/common/FilterIcon.vue'
 import { useFilterPopupManager } from '@/composables/useFilterPopup'
 import { resolveTagId } from '@/utils/tagAssignment'
 import { parseTagFromTargetStage } from '@/utils/tagStage'
-import { uniqueAreasFromStages, parseStage } from '@/utils/stageUtils'
+import { useStageTagSelector } from '@/composables/useStageTagSelector'
+import { useTooltip } from '@/composables/useTooltip'
 import { contrastingTextColor } from '@/utils/color'
 import { GIMMICK_STAGE } from '@/utils/gimmickTags'
 
@@ -552,22 +541,20 @@ const props = withDefaults(
     sourceShips: ExpandedShip[]
     selectedEventId: number | null
     loading?: boolean
-    // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
-    headerTarget?: string | null
-    tagManagementData: Map<string, TagManagement>
+      tagManagementData: Map<string, TagManagement>
     stageOptions: string[]
     stageTagMap: Record<string, { tagId: number; tagName: string; tagColor: string }[]>
     tagMap: Record<number, { tagId: number; tagName: string; tagColor: string }>
     updateTagManagement: (data: TagManagement) => Promise<void>
     // 表示切替はコメント欄の出し入れのみ。他の列は常に出す。
     showComment?: boolean
-    theme?: 'light' | 'dark' | 'gradient'
+    // 値が変わったら列の絞り込みをすべて解除する(データセットの切替時に App が増やす)
+    resetKey?: number
   }>(),
   {
     showComment: false,
-    headerTarget: null,
-    theme: 'light',
-  },
+    resetKey: 0,
+    },
 )
 
 const emit = defineEmits<{
@@ -581,10 +568,6 @@ const emit = defineEmits<{
 
 // ヘッダ用と本体用の2つのテーブルに同じ列幅を与える(表を分けた以上 auto は使えない)
 const columnWidths = computed(() => tagManageColumnWidths(props.showComment))
-const tableStyle = computed<CSSProperties>(() => ({
-  tableLayout: 'fixed',
-  width: `${tagManageTableWidth(props.showComment)}px`,
-}))
 
 // Helper function to get tag data from the shared tagManagementData
 const getTagData = (orig: number, shipIndex: number): TagManagement => {
@@ -681,6 +664,18 @@ const assignedTagIconRef = assignedTagPopup.iconRef
 const showCommentFilter = commentPopup.show
 const commentFilterPosition = commentPopup.position
 const commentIconRef = commentPopup.iconRef
+
+watch(
+  () => props.resetKey,
+  () => {
+    filterManager.closeAll()
+    assignedFilter.value = null
+    preserveFilter.value = null
+    targetStageFilter.value = []
+    assignedTagFilter.value = []
+    commentFilter.value = []
+  },
+)
 
 // Validation Alert State
 const showValidationAlert = ref(false)
@@ -798,26 +793,8 @@ const handleTableKeydown = (event: KeyboardEvent) => {
 }
 
 // Custom Tooltip State
-const tooltipState = ref({
-  show: false,
-  content: '',
-  x: 0,
-  y: 0,
-})
-
-const handleMouseEnterWarning = (e: MouseEvent, content: string) => {
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  tooltipState.value = {
-    show: true,
-    content,
-    x: rect.left + rect.width / 2,
-    y: rect.top - 5, // Position just above the cell
-  }
-}
-
-const handleMouseLeaveWarning = () => {
-  tooltipState.value.show = false
-}
+const { state: tooltipState, show: handleMouseEnterWarning, hide: handleMouseLeaveWarning } =
+  useTooltip()
 
 // Stage Selector State
 const showStageSelectorPopup = ref(false)
@@ -829,8 +806,6 @@ const editingShipOrig = ref<number | null>(null)
 const editingShipIndex = ref<number>(0)
 const hoveredArea = ref<string | null>(null)
 const subMenuPosition = ref({ x: 0, y: 0 })
-const hoveredStage = ref<string | null>(null)
-const tagMenuPosition = ref({ x: 0, y: 0 })
 const activeStageCell = ref<HTMLElement | null>(null)
 
 // 割当先は海域名のみを表示する。旧バージョンの取り込みで保存された
@@ -1140,21 +1115,19 @@ const getTagCellColorStyle = (orig: number, shipIndex: number): CSSProperties =>
 // 3段構成: 1段目=エリア(E-1, E-2 ...) → 2段目=そのエリアのステージ(E-1-1 ...) → 3段目=札
 // 末尾の「ギミック用」だけは海域を持たないので 2段目に札が直接並ぶ。
 // 該当する札が無いイベントでも枠は出し、2段目に '-' を表示する。
-const uniqueAreas = computed(() => [
-  ...uniqueAreasFromStages(props.stageOptions),
-  GIMMICK_STAGE,
-])
-
-// eventmap に出てこない札(useTagManagement が擬似海域として詰めたもの)
-const gimmickTags = computed(() => props.stageTagMap[GIMMICK_STAGE] || [])
-
-// stageOptions は compareStages 順で渡ってくるため、絞り込むだけで並び順は保たれる
-const stagesForArea = (area: string) =>
-  props.stageOptions.filter((stage) => parseStage(stage).area === area)
-
-const getTagsForStage = (stage: string) => {
-  return props.stageTagMap[stage] || []
-}
+const {
+  hoveredStage,
+  tagMenuPosition,
+  uniqueAreas,
+  gimmickTags,
+  stagesForArea,
+  getTagsForStage,
+  hoverStage,
+  resetHover,
+} = useStageTagSelector({
+  stageOptions: () => props.stageOptions,
+  stageTagMap: () => props.stageTagMap,
+})
 
 const openStageSelector = (event: MouseEvent, ship: ExpandedShip) => {
   if (blockIfUnowned(ship)) return
@@ -1183,13 +1156,13 @@ const closeStageSelector = () => {
   editingShipOrig.value = null
   editingShipIndex.value = 0
   hoveredArea.value = null
-  hoveredStage.value = null
+  resetHover()
   activeStageCell.value = null
 }
 
 const handleAreaHover = (event: MouseEvent | KeyboardEvent, area: string) => {
   hoveredArea.value = area
-  hoveredStage.value = null // Reset lower level
+  resetHover() // Reset lower level
 
   // Position sub-menu next to the area item
   const target = event.currentTarget as HTMLElement
@@ -1205,17 +1178,7 @@ const handleAreaClick = (event: MouseEvent | KeyboardEvent, area: string) => {
   handleAreaHover(event, area)
 }
 
-const handleStageHover = (event: MouseEvent | KeyboardEvent, stage: string) => {
-  hoveredStage.value = stage
-
-  // Position tag-menu next to the stage item
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tagMenuPosition.value = {
-    x: rect.right - 5,
-    y: rect.top,
-  }
-}
+const handleStageHover = (event: MouseEvent | KeyboardEvent, stage: string) => hoverStage(event, stage)
 
 const applyTagSelection = (stage: string, tagName: string) => {
   // Find tagId
@@ -1420,100 +1383,10 @@ const getRowClass = (orig: number, shipIndex: number) => {
 
   return ''
 }
-
-// Static style objects
-const rowBoxSizing: CSSProperties = { boxSizing: 'border-box' }
-
-const rowStyle: CSSProperties = {
-  height: `${TABLE_STYLE.rowHeight}px`,
-  fontSize: TABLE_STYLE.fontSize,
-}
-
-const cellStyle = {
-  padding: TABLE_STYLE.padding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-
-// 表本体は縦方向の余白を詰める(タイトル行は cellStyle のまま)
-const bodyCellStyle = {
-  padding: TABLE_STYLE.bodyPadding,
-  whiteSpace: TABLE_STYLE.whiteSpace,
-}
-
-// 列幅は tagManageColumns の定義のみを参照する（テーブル幅もそこから算出されるため、
-// 宣言幅と列幅合計がずれて列が比例縮小されることがない）
-const columnWidth = (column: TagManageColumn): CSSProperties => {
-  const w = `${TAG_MANAGE_COLUMNS[column]}px`
-  return { width: w, minWidth: w }
-}
-
-// table-cell の height は「下限」として働く。3表とも同じ下限を使うので、
-// 内容が短いヘッダ同士でも高さが揃う。内容が高ければその分だけ自然に伸びる。
-const headerStyle: CSSProperties = {
-  height: `${TABLE_STYLE.headerHeight}px`,
-  fontSize: TABLE_STYLE.fontSize,
-  boxSizing: 'border-box',
-}
-
 </script>
 
 <style scoped>
-/* Refined: horizontal row dividers only, zebra striping, no vertical borders */
-/* overflow:hidden は使わない。祖先に overflow が付くと子孫の position:sticky が
-   効かなくなり、ヘッダのスクロール固定が死ぬため。
-   罫線はすべて inset shadow で描くので、border-collapse は separate + spacing 0 で足りる
-   (collapse は sticky なヘッダで罫線が消える不具合があるため避ける)。 */
-table {
-  border-collapse: separate;
-  border-spacing: 0;
-  border: 0 !important;
-  box-shadow: 0 0 0 1px var(--table-border, #e5e7eb);
-}
-
-th,
-td {
-  border: 0 !important;
-}
-
-/* ヘッダの罫線は inset shadow で描く(sticky でスクロールしても消えない)。
-   3本を別々のカスタムプロパティに分けているのは、高さ揃えの詰め物行が入って
-   「最終行かどうか」が変わっても、規則ごとの詳細度を気にせず合成できるようにするため。 */
-thead th {
-  box-shadow:
-    var(--th-accent, 0 0 0 0 transparent),
-    var(--th-bottom, 0 0 0 0 transparent),
-    var(--th-right, 0 0 0 0 transparent);
-}
-
-/* 下端はヘッダの最終行だけが描く。詰め物行があるときはそちらが担当する。 */
-thead tr:last-child th {
-  --th-bottom: inset 0 -1px 0 var(--table-border, #e5e7eb);
-}
-
-thead th:not(:last-child) {
-  --th-right: inset -1px 0 0 var(--table-border, #e5e7eb);
-}
-
-
-tbody tr {
-  box-shadow: inset 0 -1px 0 var(--table-border, #e5e7eb);
-}
-
-tbody tr:last-child {
-  box-shadow: none;
-}
-
-tbody td:not(:last-child) {
-  box-shadow: inset -1px 0 0 var(--table-border, #e5e7eb);
-}
-
-tbody tr:nth-child(even):not(.row-assigned):not(.row-preserve) {
-  background-color: var(--table-zebra-bg, #fafbfc);
-}
-
-thead th.filter-active {
-  --th-accent: inset 0 2px 0 var(--table-accent, #6366f1);
-}
+/* 表の外枠・罫線・縞・行色は DataTable が持つ。ここは札管理表だけの部分。 */
 
 /* 列幅に収まらない文字列はセル内で省略する（はみ出して隣の列を壊さないため） */
 .cell-clip {
@@ -1528,23 +1401,6 @@ input:focus {
 
 input[type='checkbox'].pointer-events-none {
   pointer-events: none;
-}
-
-/* Optimization: Row Highlight Classes */
-.row-assigned {
-  background-color: var(--bg-row-assigned) !important;
-  color: var(--text-row-assigned) !important;
-  box-shadow:
-    inset 3px 0 0 var(--table-accent, #6366f1),
-    inset 0 -1px 0 var(--table-border, #e5e7eb) !important;
-}
-
-.row-preserve {
-  background-color: var(--bg-row-preserve) !important;
-  color: var(--text-row-preserve) !important;
-  box-shadow:
-    inset 3px 0 0 #3b82f6,
-    inset 0 -1px 0 var(--table-border, #e5e7eb) !important;
 }
 
 .popup-container {

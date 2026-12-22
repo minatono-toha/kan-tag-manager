@@ -1,5 +1,5 @@
 <template>
-  <div class="dataset-control-bar bg-gray-200 border-b border-gray-400 select-none py-1">
+  <div class="dataset-control-bar bg-surface-raised text-gray-900 border-b border-gray-400 select-none py-1">
     <div class="flex items-center px-2 h-full">
       <!-- Expanded Content -->
       <div class="flex items-center gap-2 flex-1 w-full justify-between">
@@ -34,7 +34,7 @@
                 />
                 <button
                   @click="copyCode"
-                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-gray-700 rounded-full hover:bg-gray-200 transition-colors"
+                  class="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg rounded-full hover:bg-gray-200 transition-colors"
                   title="コピー"
                 >
                   <svg
@@ -104,7 +104,7 @@
             href="https://github.com/minatono-toha/kan-tag-manager"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="GitHub リポジトリ"
           >
             <svg
@@ -120,7 +120,7 @@
           </a>
           <a
             href="mailto:kantagmanager@gmail.com"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="メールで問い合わせ"
           >
             <svg
@@ -137,7 +137,7 @@
             href="https://x.com/kantagmng2"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center text-gray-500 hover:text-gray-700 transition-colors"
+            class="flex items-center text-fg-muted hover:text-fg transition-colors"
             title="X (旧Twitter)"
           >
             <svg
@@ -155,8 +155,7 @@
           <button
             type="button"
             @click="qaModalVisible = true"
-            class="text-xs hover:underline whitespace-nowrap transition-colors"
-            :class="textLinkClass"
+            class="text-xs hover:underline whitespace-nowrap transition-colors text-link hover:text-link-hover"
           >
             公開QA
           </button>
@@ -164,8 +163,7 @@
             href="https://tally.so/r/2EaBrD"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-xs hover:underline whitespace-nowrap transition-colors"
-            :class="textLinkClass"
+            class="text-xs hover:underline whitespace-nowrap transition-colors text-link hover:text-link-hover"
           >
             ご意見箱
           </a>
@@ -173,7 +171,7 @@
       </div>
     </div>
 
-    <QASheetModal :visible="qaModalVisible" :theme="theme" @close="qaModalVisible = false" />
+    <QASheetModal :visible="qaModalVisible" @close="qaModalVisible = false" />
 
     <!-- Modals -->
     <ImportDestinationModal
@@ -219,312 +217,260 @@
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref, computed, onMounted, type PropType } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { storeToRefs } from 'pinia'
+import { useUiStore } from '@/stores/uiStore'
 import { useDatasetStore } from '@/stores/datasetStore'
-import { useShips } from '@/composables/useShips'
-import { useTagManagement } from '@/composables/useTagManagement'
+import { useMasterStore } from '@/stores/masterStore'
+import { loadEventTagDefs } from '@/composables/useTagManagement'
+import type { EventTagDefs } from '@/composables/useTagManagement'
 import { useTooltip } from '@/composables/useTooltip'
 import { readFileAsText } from '@/utils/textEncodingDetect'
+import { ImportValidationError } from '@/utils/jsonUtils'
 import type { AmbiguousShipPrompt } from '@/utils/ambiguousShips'
 import ImportDestinationModal from './ImportDestinationModal.vue'
 import ImportResultModal from './ImportResultModal.vue'
 import AmbiguousShipSelectModal from './AmbiguousShipSelectModal.vue'
 import QASheetModal from '@/components/common/QASheetModal.vue'
 
-export default defineComponent({
-  name: 'DatasetControlBar',
-  components: {
-    ImportDestinationModal,
-    ImportResultModal,
-    AmbiguousShipSelectModal,
-    QASheetModal,
-    BaseDialog,
-  },
-  props: {
-    selectedEventId: {
-      type: Number,
-      default: 0,
-    },
-    theme: {
-      type: String as PropType<'light' | 'dark' | 'gradient'>,
-      default: 'light',
-    },
-  },
-  setup(props) {
-    const datasetStore = useDatasetStore()
-    const { allShips } = useShips()
-    const selectedEventIdRef = ref(props.selectedEventId)
-    const { tagMap, stageTagMap, stageOptions, fetchData } = useTagManagement(
-      selectedEventIdRef,
-      ref([]),
-    )
+const { selectedEventId: uiSelectedEventId } = storeToRefs(useUiStore())
+// 未選択は 0 として扱う
+const selectedEventId = computed(() => uiSelectedEventId.value || 0)
 
-    const loading = ref(false)
-    const codeText = ref('')
-    const fileInput = ref<HTMLInputElement | null>(null)
-    const qaModalVisible = ref(false)
+const datasetStore = useDatasetStore()
+const { allShips } = storeToRefs(useMasterStore())
 
-    // 最上段のテキストリンク(公開QA / ご意見箱)。ダーク系テーマではバー自体が暗くなり、
-    // blue-600 だと背景と同系統に沈んで読みにくいので、明度を上げた青に切り替える。
-    const textLinkClass = computed(() =>
-      props.theme === 'light'
-        ? 'text-blue-600 hover:text-blue-800'
-        : 'text-blue-300 hover:text-blue-200',
-    )
+const loading = ref(false)
+const codeText = ref('')
+const fileInput = ref<HTMLInputElement | null>(null)
+const qaModalVisible = ref(false)
 
-    // ?qa=true 付きのURLで開かれたら公開QAを開く(QAへの直リンク用)。
-    // 公開QAボタンと一緒に EventSelect から移してきた。
-    onMounted(() => {
-      const urlParams = new URLSearchParams(window.location.search)
-      if (urlParams.get('qa') === 'true') {
-        qaModalVisible.value = true
-      }
+// ?qa=true 付きのURLで開かれたら公開QAを開く(QAへの直リンク用)。
+// 公開QAボタンと一緒に EventSelect から移してきた。
+onMounted(() => {
+  const urlParams = new URLSearchParams(window.location.search)
+  if (urlParams.get('qa') === 'true') {
+    qaModalVisible.value = true
+  }
+})
+
+// 使い方ガイド(public/readme.html)へのリンク。
+// 単なる './readme.html' だと、開発サーバーで /kan-tag-manager/ のような
+// サブパスを開いているときにそのディレクトリ基準で解決され、存在しないパスへ飛んで
+// SPA フォールバック(＝本体)が返ってしまう。BASE_URL から組み立てておくと、
+// 開発時は '/' 起点、ビルド後(base: './')は配信ディレクトリ起点になり、どちらでも正しく指す。
+const readmeUrl = `${import.meta.env.BASE_URL}readme.html`
+
+const { state: tooltipState, show: handleMouseEnter, hide: handleMouseLeave } = useTooltip()
+
+// CSV Import State
+const showDestinationModal = ref(false)
+const showResultModal = ref(false)
+const csvContent = ref('')
+const importSource = ref<'csv' | 'json'>('csv')
+const importResult = ref<{ total: number; success: number; excluded: string[] }>({
+  total: 0,
+  success: 0,
+  excluded: [],
+})
+
+const alertDialog = ref({
+  show: false,
+  title: '',
+  message: '',
+  type: 'alert' as 'alert' | 'confirm',
+})
+
+// 艦これ上は同名だが艦種違いの艦(Glorious 等)の選択待ち。1隻ずつ順に聞く。
+const ambiguousPrompt = ref<AmbiguousShipPrompt | null>(null)
+let ambiguousResolve: ((bannerId: number | null) => void) | null = null
+
+const resolveAmbiguousShip = (prompt: AmbiguousShipPrompt) =>
+  new Promise<number | null>((resolve) => {
+    ambiguousPrompt.value = prompt
+    ambiguousResolve = resolve
+  })
+
+const answerAmbiguous = (bannerId: number | null) => {
+  ambiguousPrompt.value = null
+  const resolve = ambiguousResolve
+  ambiguousResolve = null
+  resolve?.(bannerId)
+}
+
+const handleAmbiguousSelect = (bannerId: number) => answerAmbiguous(bannerId)
+const handleAmbiguousCancel = () => answerAmbiguous(null)
+
+const isAnyModalOpen = computed(
+  () =>
+    showDestinationModal.value ||
+    showResultModal.value ||
+    ambiguousPrompt.value !== null ||
+    alertDialog.value.show,
+)
+
+const showAlert = (title: string, message: string) => {
+  alertDialog.value = {
+    show: true,
+    title,
+    message,
+    type: 'alert',
+  }
+}
+
+const triggerImport = async () => {
+  if (!codeText.value || isAnyModalOpen.value) return
+  importSource.value = 'json'
+  showDestinationModal.value = true
+}
+
+const triggerExport = async () => {
+  if (isAnyModalOpen.value) return
+
+  if (!selectedEventId.value) {
+    showAlert('通知', 'イベントを選択してください')
+    return
+  }
+
+  loading.value = true
+  try {
+    const json = await datasetStore.exportDataset(allShips.value, selectedEventId.value)
+
+    codeText.value = json
+  } catch (error) {
+    console.error(error)
+    showAlert('エラー', 'エクスポートに失敗しました')
+  } finally {
+    loading.value = false
+  }
+}
+
+const copyCode = () => {
+  if (!codeText.value) return
+  navigator.clipboard
+    .writeText(codeText.value)
+    .then(() => {
+      // Optional: Show feedback?
     })
-
-    // 使い方ガイド(public/readme.html)へのリンク。
-    // 単なる './readme.html' だと、開発サーバーで /kan-tag-manager/ のような
-    // サブパスを開いているときにそのディレクトリ基準で解決され、存在しないパスへ飛んで
-    // SPA フォールバック(＝本体)が返ってしまう。BASE_URL から組み立てておくと、
-    // 開発時は '/' 起点、ビルド後(base: './')は配信ディレクトリ起点になり、どちらでも正しく指す。
-    const readmeUrl = `${import.meta.env.BASE_URL}readme.html`
-
-    const { state: tooltipState, show: handleMouseEnter, hide: handleMouseLeave } = useTooltip()
-
-    // CSV Import State
-    const showDestinationModal = ref(false)
-    const showResultModal = ref(false)
-    const csvContent = ref('')
-    const importSource = ref<'csv' | 'json'>('csv')
-    const importResult = ref<{ total: number; success: number; excluded: string[] }>({
-      total: 0,
-      success: 0,
-      excluded: [],
+    .catch((err) => {
+      console.error('Failed to copy: ', err)
     })
+}
 
-    const alertDialog = ref({
-      show: false,
-      title: '',
-      message: '',
-      type: 'alert' as 'alert' | 'confirm',
-    })
+// CSV Logic
+const triggerCsvImport = () => {
+  if (isAnyModalOpen.value) return
+  importSource.value = 'csv'
+  fileInput.value?.click()
+}
 
-    // 艦これ上は同名だが艦種違いの艦(Glorious 等)の選択待ち。1隻ずつ順に聞く。
-    const ambiguousPrompt = ref<AmbiguousShipPrompt | null>(null)
-    let ambiguousResolve: ((bannerId: number | null) => void) | null = null
+const handleFileSelect = async (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) return
 
-    const resolveAmbiguousShip = (prompt: AmbiguousShipPrompt) =>
-      new Promise<number | null>((resolve) => {
-        ambiguousPrompt.value = prompt
-        ambiguousResolve = resolve
-      })
+  try {
+    csvContent.value = await readFileAsText(file)
+    showDestinationModal.value = true
+  } catch {
+    showAlert('エラー', 'ファイルの読み込みに失敗しました')
+  } finally {
+    // Reset input so same file can be selected again if needed
+    target.value = ''
+  }
+}
 
-    const answerAmbiguous = (bannerId: number | null) => {
-      ambiguousPrompt.value = null
-      const resolve = ambiguousResolve
-      ambiguousResolve = null
-      resolve?.(bannerId)
-    }
+const closeDestinationModal = () => {
+  showDestinationModal.value = false
+  csvContent.value = ''
+}
 
-    const handleAmbiguousSelect = (bannerId: number) => answerAmbiguous(bannerId)
-    const handleAmbiguousCancel = () => answerAmbiguous(null)
+const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
+  showDestinationModal.value = false
+  loading.value = true
 
-    const isAnyModalOpen = computed(
-      () =>
-        showDestinationModal.value ||
-        showResultModal.value ||
-        ambiguousPrompt.value !== null ||
-        alertDialog.value.show,
-    )
-
-    const showAlert = (title: string, message: string) => {
-      alertDialog.value = {
-        show: true,
-        title,
-        message,
-        type: 'alert',
-      }
-    }
-
-    const triggerImport = async () => {
-      if (!codeText.value || isAnyModalOpen.value) return
-      importSource.value = 'json'
-      showDestinationModal.value = true
-    }
-
-    const triggerExport = async () => {
-      if (isAnyModalOpen.value) return
-
-      if (!props.selectedEventId) {
-        showAlert('通知', 'イベントを選択してください')
+  try {
+    let name
+    if (mode === 'new') {
+      const defaultName =
+        importSource.value === 'csv' ? 'CSV Imported Data' : 'Fleet Analysis Import'
+      name = prompt('新しいデータセット名を入力してください:', defaultName)
+      if (!name) {
+        loading.value = false
         return
       }
+    }
 
-      loading.value = true
-      try {
-        selectedEventIdRef.value = props.selectedEventId
-        await fetchData(props.selectedEventId)
-
-        const json = await datasetStore.exportDataset(allShips.value, props.selectedEventId)
-
-        codeText.value = json
-      } catch (error) {
-        console.error(error)
-        showAlert('エラー', 'エクスポートに失敗しました')
-      } finally {
-        loading.value = false
+    if (importSource.value === 'csv') {
+      const result = await datasetStore.importShipCsv(
+        csvContent.value,
+        mode,
+        allShips.value,
+        name,
+        resolveAmbiguousShip,
+      )
+      // 艦種選択でキャンセルされた場合は何も取り込まない
+      if (!result) return
+      importResult.value = {
+        total: result.success + result.excluded.length,
+        success: result.success,
+        excluded: result.excluded,
       }
-    }
-
-    const copyCode = () => {
-      if (!codeText.value) return
-      navigator.clipboard
-        .writeText(codeText.value)
-        .then(() => {
-          // Optional: Show feedback?
-        })
-        .catch((err) => {
-          console.error('Failed to copy: ', err)
-        })
-    }
-
-    // CSV Logic
-    const triggerCsvImport = () => {
-      if (isAnyModalOpen.value) return
-      importSource.value = 'csv'
-      fileInput.value?.click()
-    }
-
-    const handleFileSelect = async (event: Event) => {
-      const target = event.target as HTMLInputElement
-      const file = target.files?.[0]
-      if (!file) return
-
-      try {
-        csvContent.value = await readFileAsText(file)
-        showDestinationModal.value = true
-      } catch {
-        showAlert('エラー', 'ファイルの読み込みに失敗しました')
-      } finally {
-        // Reset input so same file can be selected again if needed
-        target.value = ''
-      }
-    }
-
-    const closeDestinationModal = () => {
-      showDestinationModal.value = false
-      csvContent.value = ''
-    }
-
-    const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
-      showDestinationModal.value = false
-      loading.value = true
-
-      try {
-        let name
-        if (mode === 'new') {
-          const defaultName =
-            importSource.value === 'csv' ? 'CSV Imported Data' : 'Fleet Analysis Import'
-          name = prompt('新しいデータセット名を入力してください:', defaultName)
-          if (!name) {
-            loading.value = false
-            return
-          }
+      showResultModal.value = true
+    } else {
+      // JSON (Fleet Analysis) Import
+      // 取得に失敗しても空の定義のままインポートを続ける(従来どおり)
+      let defs: EventTagDefs = { tagMap: {}, stageTagMap: {}, stageOptions: [] }
+      if (selectedEventId.value) {
+        try {
+          defs = await loadEventTagDefs(selectedEventId.value)
+        } catch (error) {
+          console.error('Error fetching stage and tag options:', error)
         }
-
-        if (importSource.value === 'csv') {
-          const result = await datasetStore.importShipCsv(
-            csvContent.value,
-            mode,
-            allShips.value,
-            name,
-            resolveAmbiguousShip,
-          )
-          // 艦種選択でキャンセルされた場合は何も取り込まない
-          if (!result) return
-          importResult.value = {
-            total: result.success + result.excluded.length,
-            success: result.success,
-            excluded: result.excluded,
-          }
-          showResultModal.value = true
-        } else {
-          // JSON (Fleet Analysis) Import
-          if (props.selectedEventId) {
-            selectedEventIdRef.value = props.selectedEventId
-            await fetchData(props.selectedEventId)
-          }
-
-          const tMap: Record<number, { tagId: number; tagName: string }> = {}
-          for (const k in tagMap.value) {
-            const v = tagMap.value[k]
-            tMap[v.tagId] = { tagId: v.tagId, tagName: v.tagName }
-          }
-
-          const sTagMap: Record<string, { tagId: number; tagName: string }[]> = {}
-          for (const k in stageTagMap.value) {
-            const v = stageTagMap.value[k]
-            sTagMap[k] = v.map((t) => ({ tagId: t.tagId, tagName: t.tagName }))
-          }
-
-          await datasetStore.importDataset({
-            fileContent: codeText.value,
-            newDatasetName: name || '',
-            allShips: allShips.value,
-            selectedEventId: props.selectedEventId,
-            tagMap: tMap,
-            stageTagMap: sTagMap,
-            stageOptions: stageOptions.value,
-            mode,
-          })
-          window.location.reload()
-        }
-      } catch (error) {
-        console.error('Import Failed:', error)
-        showAlert('エラー', 'インポートに失敗しました')
-      } finally {
-        // 途中で失敗しても艦種選択のモーダルが残らないようにする
-        if (ambiguousPrompt.value) answerAmbiguous(null)
-        loading.value = false
-        codeText.value = ''
-        csvContent.value = ''
       }
-    }
 
-    const closeResultModal = () => {
-      showResultModal.value = false
-      window.location.reload()
-    }
+      const tMap: Record<number, { tagId: number; tagName: string }> = {}
+      for (const k in defs.tagMap) {
+        const v = defs.tagMap[k]
+        tMap[v.tagId] = { tagId: v.tagId, tagName: v.tagName }
+      }
 
-    return {
-      readmeUrl,
-      qaModalVisible,
-      textLinkClass,
-      triggerImport,
-      triggerExport,
-      loading,
-      codeText,
-      copyCode,
-      fileInput,
-      triggerCsvImport,
-      handleFileSelect,
-      showDestinationModal,
-      showResultModal,
-      importResult,
-      handleDestinationSelect,
-      closeDestinationModal,
-      closeResultModal,
-      ambiguousPrompt,
-      handleAmbiguousSelect,
-      handleAmbiguousCancel,
-      tooltipState,
-      handleMouseEnter,
-      handleMouseLeave,
-      alertDialog,
-      isAnyModalOpen,
-      showAlert,
+      const sTagMap: Record<string, { tagId: number; tagName: string }[]> = {}
+      for (const k in defs.stageTagMap) {
+        const v = defs.stageTagMap[k]
+        sTagMap[k] = v.map((t) => ({ tagId: t.tagId, tagName: t.tagName }))
+      }
+
+      await datasetStore.importDataset({
+        fileContent: codeText.value,
+        newDatasetName: name || '',
+        allShips: allShips.value,
+        selectedEventId: selectedEventId.value,
+        tagMap: tMap,
+        stageTagMap: sTagMap,
+        stageOptions: defs.stageOptions,
+        mode,
+      })
+      // 所持データ・札データは datasetStore の更新を受けて各ストアが読み直す(再読み込み不要)
     }
-  },
-})
+  } catch (error) {
+    console.error('Import Failed:', error)
+    showAlert(
+      'エラー',
+      error instanceof ImportValidationError ? error.message : 'インポートに失敗しました',
+    )
+  } finally {
+    // 途中で失敗しても艦種選択のモーダルが残らないようにする
+    if (ambiguousPrompt.value) answerAmbiguous(null)
+    loading.value = false
+    codeText.value = ''
+    csvContent.value = ''
+  }
+}
+
+const closeResultModal = () => {
+  showResultModal.value = false
+}
 </script>

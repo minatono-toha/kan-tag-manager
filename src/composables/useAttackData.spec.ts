@@ -10,7 +10,7 @@ const makeShip = (over: Partial<ExpandedShip>): ExpandedShip => ({
 })
 
 describe('useAttackData の並び順(sortKey 未指定時)', () => {
-  it('上流(useShips)が組んだ並び順をそのまま使い、filterId/libraryId で組み直さない', async () => {
+  it('上流(shipListStore)が組んだ並び順をそのまま使い、filterId/libraryId で組み直さない', async () => {
     // 大井/大井改(spGroupId 分割行)は upstream の orderShipRows で隣接済みの状態で渡ってくる。
     // ここで filterId/libraryId の単純ソートをかけ直すと、libraryId の大きい大井改/北上改が
     // 天龍・龍田より後ろへ飛んでしまう(実際に報告されたバグと同じ現象)。

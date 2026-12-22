@@ -7,18 +7,18 @@
     :show-default-footer="false"
   >
     <div class="mb-4">
-      <div class="text-sm text-gray-700">総件数: <span class="font-bold">{{ total }}</span> 件</div>
+      <div class="text-sm text-fg">総件数: <span class="font-bold">{{ total }}</span> 件</div>
       <div class="text-sm text-green-600">正常取り込み: <span class="font-bold">{{ success }}</span> 件</div>
       <div class="text-sm text-red-600">除外 (未登録): <span class="font-bold">{{ excluded.length }}</span> 件</div>
     </div>
 
-    <div v-if="excluded.length > 0" class="border border-gray-200 rounded bg-gray-50 p-2 mb-4 max-h-[40vh] overflow-y-auto">
-      <div class="text-xs text-gray-500 font-medium mb-1">除外されたエントリ一覧:</div>
+    <div v-if="excluded.length > 0" class="border border-gray-200 rounded bg-surface-muted p-2 mb-4 max-h-[40vh] overflow-y-auto">
+      <div class="text-xs text-fg-muted font-medium mb-1">除外されたエントリ一覧:</div>
       <ul class="text-xs text-red-500 font-mono">
         <li v-for="(item, index) in excluded" :key="index">{{ item }}</li>
       </ul>
     </div>
-    <div v-else class="mb-4 text-sm text-gray-500">
+    <div v-else class="mb-4 text-sm text-fg-muted">
       すべて正常に取り込まれました。
     </div>
 
@@ -33,20 +33,14 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent, PropType } from 'vue'
+<script setup lang="ts">
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'ImportResultModal',
-  components: {
-    BaseShipModal
-  },
-  props: {
-    total: { type: Number, required: true },
-    success: { type: Number, required: true },
-    excluded: { type: Array as PropType<string[]>, required: true }
-  },
-  emits: ['close']
-})
+defineProps<{
+  total: number
+  success: number
+  excluded: string[]
+}>()
+
+defineEmits(['close'])
 </script>

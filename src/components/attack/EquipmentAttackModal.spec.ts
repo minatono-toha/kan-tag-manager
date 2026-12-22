@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-// Firestore は使わず、実データと同じ形の固定データを返す。
+// 同梱データの代わりに、実データと同じ形の固定データを返す。
 // E-3 は KA(機数倍率)だけ、E-4 は A/C 組と対地。倍率を持つマスが重ならないので別系統になる。
 const EVENTMAP = [
   // E-1 は装備特攻が無い海域。データ欠落と疑われないよう「-」の1列として出す
@@ -41,15 +41,9 @@ const EQATTACK = [
   ground(11, '特二式内火艇', 'GA'), ground(12, '陸軍歩兵部隊', 'GB'),
 ]
 
-vi.mock('@/firebase', () => ({ db: {} }))
-vi.mock('firebase/firestore', () => ({
-  collection: (_db: unknown, name: string) => ({ name }),
-  query: (c: { name: string }) => c,
-  where: () => ({}),
-  getDocs: async (c: { name: string }) => {
-    const src = { eqattack: EQATTACK, eqrate: EQRATE, eventmap: EVENTMAP }[c.name] ?? []
-    return { docs: src.map((d) => ({ data: () => d })) }
-  },
+vi.mock('@/utils/masterData', () => ({
+  loadEventMaster: async (name: string) =>
+    ({ eqattack: EQATTACK, eqrate: EQRATE, eventmap: EVENTMAP })[name] ?? [],
 }))
 
 import EquipmentAttackModal from './EquipmentAttackModal.vue'

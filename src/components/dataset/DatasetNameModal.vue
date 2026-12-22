@@ -1,7 +1,6 @@
 <template>
   <BaseShipModal
     :visible="visible"
-    :theme="theme"
     :title="title"
     @close="$emit('close')"
     @confirm="handleConfirm"
@@ -10,8 +9,7 @@
   >
     <div class="mb-4">
       <label
-        class="block text-sm font-medium mb-1"
-        :class="theme !== 'light' ? 'text-gray-300' : 'text-gray-700'"
+        class="block text-sm font-medium mb-1 text-fg"
       >
         データセット名
       </label>
@@ -19,8 +17,7 @@
         ref="inputRef"
         v-model="name"
         type="text"
-        class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
-        :class="theme !== 'light' ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'bg-white border-gray-300 text-gray-900'"
+        class="w-full border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors placeholder-hint"
         placeholder="名前を入力"
         @keyup.enter="handleConfirm"
       />
@@ -31,8 +28,7 @@
         <button
           type="button"
           @click="$emit('close')"
-          class="px-4 py-2 text-sm rounded-md transition-colors"
-          :class="theme !== 'light' ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'"
+          class="px-4 py-2 text-sm rounded-md transition-colors text-fg-soft hover:bg-ghost-hover"
         >
           キャンセル
         </button>
@@ -49,65 +45,41 @@
   </BaseShipModal>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref, watch, nextTick } from 'vue'
+<script setup lang="ts">
+import { ref, watch, nextTick } from 'vue'
 import BaseShipModal from '@/components/common/BaseShipModal.vue'
 
-export default defineComponent({
-  name: 'DatasetNameModal',
-  components: {
-    BaseShipModal
-  },
-  props: {
-    visible: {
-      type: Boolean,
-      required: true
-    },
-    theme: {
-      type: String,
-      default: 'light'
-    },
-    title: {
-      type: String,
-      default: '新規データセット作成'
-    },
-    confirmText: {
-      type: String,
-      default: '作成'
-    },
-    initialName: {
-      type: String,
-      default: ''
-    }
-  },
-  emits: ['close', 'confirm'],
-  setup(props, { emit }) {
-    const name = ref('')
-    const inputRef = ref<HTMLInputElement | null>(null)
+const props = withDefaults(defineProps<{
+  visible: boolean
+  title?: string
+  confirmText?: string
+  initialName?: string
+}>(), {
+  title: '新規データセット作成',
+  confirmText: '作成',
+  initialName: ''
+})
 
-    watch(() => props.visible, (val) => {
-      if (val) {
-        name.value = props.initialName
-        nextTick(() => {
-          inputRef.value?.focus()
-          if (props.initialName) {
-            inputRef.value?.select()
-          }
-        })
+const emit = defineEmits(['close', 'confirm'])
+
+const name = ref('')
+const inputRef = ref<HTMLInputElement | null>(null)
+
+watch(() => props.visible, (val) => {
+  if (val) {
+    name.value = props.initialName
+    nextTick(() => {
+      inputRef.value?.focus()
+      if (props.initialName) {
+        inputRef.value?.select()
       }
     })
-
-    const handleConfirm = () => {
-      if (!name.value.trim()) return
-      emit('confirm', name.value.trim())
-      name.value = ''
-    }
-
-    return {
-      name,
-      inputRef,
-      handleConfirm
-    }
   }
 })
+
+const handleConfirm = () => {
+  if (!name.value.trim()) return
+  emit('confirm', name.value.trim())
+  name.value = ''
+}
 </script>

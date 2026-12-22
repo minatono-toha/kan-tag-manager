@@ -6,7 +6,7 @@
       @click.self="handleCancel"
     >
       <div
-        class="bg-white rounded-lg shadow-xl p-6 max-w-sm w-full mx-4 transform transition-all"
+        class="bg-surface rounded-lg shadow-xl p-6 max-w-sm w-full mx-4 transform transition-all"
         role="alertdialog"
         aria-modal="true"
         ref="dialogRef"
@@ -17,15 +17,17 @@
           </h3>
         </div>
         <div class="mb-6">
-          <p class="text-gray-700 text-sm whitespace-pre-line text-center leading-relaxed font-medium">
+          <p class="text-fg text-sm whitespace-pre-line text-center leading-relaxed font-medium">
             {{ message }}
           </p>
+          <!-- 本文の下に足す要素(「今後表示しない」など) -->
+          <slot />
         </div>
         <div class="flex justify-center gap-4">
           <template v-if="type === 'confirm'">
             <button
               @click="handleCancel"
-              class="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-colors font-medium text-sm"
+              class="px-4 py-2 bg-surface-raised text-fg rounded hover:bg-surface-raised-hover focus:outline-none focus:ring-2 focus:ring-gray-400 transition-colors font-medium text-sm"
               ref="cancelButton"
             >
               {{ cancelText }}
