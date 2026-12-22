@@ -6,7 +6,7 @@
 //   手元: GOOGLE_APPLICATION_CREDENTIALS にサービスアカウントの鍵のパスを指定する
 //   CI:   google-github-actions/auth が設定する
 // 要求する権限は読み取り専用(spreadsheets.readonly)だけ。
-// 出力の形は scripts/fetch-master.mjs(Firestore のダンプ)と同じなので、既存の生成スクリプトはそのまま使える。
+// 出力の形は Ver.1.0 で使っていた Firestore のダンプと同じなので、既存の生成スクリプトはそのまま使える。
 import { GoogleAuth } from 'google-auth-library'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

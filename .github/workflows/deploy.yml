@@ -1,7 +1,7 @@
 name: Deploy to GitHub Pages
 
 # スプレッドシートからデータを取得 → 検証 → ビルド → 公開。
-# 公開(deploy ジョブ)は main ブランチのときだけ。v2 など他のブランチでは検証とビルドまで行う。
+# 公開(deploy ジョブ)は main ブランチのときだけ。他のブランチでは検証とビルドまで行う。
 #
 # 起動のしかた
 #   - main / v2 への push
@@ -10,7 +10,7 @@ name: Deploy to GitHub Pages
 # 必要な設定(リポジトリの Settings → Secrets and variables → Actions)
 #   - GCP_SA_KEY:     シートを閲覧できるサービスアカウントの鍵(JSON の中身)
 #   - SPREADSHEET_ID: 対象のスプレッドシートの ID
-# 公開先は Settings → Pages の Source を「GitHub Actions」にしておくこと(差し替え時に切り替える)。
+# 公開先は Settings → Pages の Source を「GitHub Actions」にしておくこと。
 
 on:
   push:

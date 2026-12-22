@@ -295,10 +295,9 @@ Ver.2.0 では、サイトは Firestore を使わない。マスタデータは�
 
 | ファイル | 役割 |
 |---|---|
-| `scripts/pull-sheet.mjs` | シートを読み、`data/master/<コレクション>.json` に書き出す(読み取りのみ)。出力の形は `fetch-master.mjs` と同じ |
+| `scripts/pull-sheet.mjs` | シートを読み、`data/master/<コレクション>.json` に書き出す(読み取りのみ)。出力の形は Ver.1.0 の Firestore のダンプと同じ |
 | `scripts/build-data.mjs` | 自然キーの検証(空欄・重複があれば中止)をして、`src/generated/data/` に書き出す。`npm run dev` / `build` の前に自動で実行される |
 | `scripts/lib/collections.mjs` | 対象のコレクションと自然キーの定義 |
-| `scripts/check-parity.mjs` | 移行期間用。シート由来の JSON と Firestore の内容の突き合わせ |
 
 ```sh
 # 手元での準備(推奨: 専用アカウントで ADC にログインする。この場合は SPREADSHEET_ID だけでよい)
@@ -313,13 +312,12 @@ npm run dev
 - シートの形式(1行目=項目名、2行目=型、`id` 列=ドキュメントID)と型変換の規則は firebase-maintenance と同じ。
   違いは、数値を書式なしの生の値で読む点(表示桁数で丸められない)と、日時を ISO 形式の文字列で出す点。
 - `data/master/` と `src/generated/` は生成物なので git 管理外。
-- **1.0(main ブランチ)は差し替えまで Firestore を使い続けるが、そのデータは差し替えまで更新しない(凍結)。** シートの修正は v2 にだけ反映される。
 
 ## 自動公開(GitHub Actions)
 
 `.github/workflows/deploy.yml` が「シート取得 → 検証 → ビルド → 公開」を行う。
 
-- 公開するのは **main ブランチのときだけ**。v2 など他のブランチでは、検証とビルドまで(本番には出ない)。
+- 公開するのは **main ブランチのときだけ**。他のブランチでは、検証とビルドまで(本番には出ない)。
 - 検証(自然キーの空欄・重複など)で問題があればビルドが止まり、公開中のサイトはそのまま残る。
 - 実行結果の画面(Summary)に「前回の公開からのデータの変更点」が出る(`scripts/data-diff.mjs`)。
   比較用に、公開するサイトに `data-snapshot.json` を含める(中身はサイトで公開しているデータと同じ)。
@@ -334,7 +332,7 @@ npm run dev
 3. **GitHub に登録する**(リポジトリの Settings → Secrets and variables → Actions → New repository secret)
    - `GCP_SA_KEY`: ダウンロードした JSON の中身をそのまま貼る。**貼ったら手元のファイルは削除する**。
    - `SPREADSHEET_ID`: シートの URL の `/d/` と `/edit` の間の文字列。
-4. v2 ブランチへ push するか、Actions 画面で v2 を選んで手動実行し、検証とビルドが通ることを確認する。
+4. Actions 画面から手動実行し、検証とビルドが通ることを確認する。
 
 ### シートからの反映
 
@@ -342,12 +340,11 @@ npm run dev
 設置手順はファイル冒頭のコメントのとおり。GitHub のトークンは、このリポジトリの **Actions: Read and write だけ**を持つ
 fine-grained personal access token にする(コードを書き換える権限は付けない)。
 
-メニューは main ブランチの deploy.yml を起動するので、**使えるのは差し替え後から**。
+メニューは main ブランチの deploy.yml を起動する。
 
-### 差し替え時に行うこと
+### Ver.1.0 からの差し替え(2026-12-22 実施)
 
-1. Settings → Pages の Source を「Deploy from a branch(gh-pages)」から「**GitHub Actions**」に切り替え、**すぐに** v2 を main にマージする(= 新しい deploy.yml で公開される)。
-   切り替えてから公開が終わるまでの数分間は、サイトが表示されない可能性がある。利用の少ない時間帯に行う。
-2. 公開後、サイトが表示されること、Actions の Summary に変更点が出ていることを確認する。
-3. 問題が無ければ、Firestore を使うスクリプト(`fetch-master.mjs`・`check-parity.mjs`)、
-   devDependencies の `firebase` を削除する。Firestore のデータは念のためダンプを保管してから削除する。
+- Settings → Pages の Source を「Deploy from a branch(gh-pages)」から「GitHub Actions」に切り替え、v2 を main にマージした。
+- Firestore を使うスクリプト(`fetch-master.mjs`・`check-parity.mjs`)と devDependencies の `firebase` は削除済み。
+- **戻すとき**: `gh-pages` ブランチに Ver.1.0 のビルドが残っている。Pages の Source を「Deploy from a branch」→ `gh-pages` に戻せば Ver.1.0 が表示される
+  (Ver.1.0 は Firestore を読むので、Firestore のデータを消すまでは戻せる)。

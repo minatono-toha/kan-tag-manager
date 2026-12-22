@@ -45,7 +45,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.13.0",
     "fake-indexeddb": "^6.2.9",
-    "firebase": "^13.5.1",
     "google-auth-library": "^11.4.1",
     "jiti": "^2.7.0",
     "jsdom": "^31.3.0",
@@ -60,14 +59,11 @@
     "vue-tsc": "^3.4.4"
   },
   "overrides": {
-    "lodash": ">=4.17.23",
-    "websocket-driver": "^0.8.2",
     "nanoid@<3.3.18": "3.3.18",
     "nanoid@>=4.0.0 <=5.1.15": "5.1.16",
     "js-yaml@>=4.0.0 <4.3.1": "4.3.1",
     "brace-expansion@<1.1.21": "^1.1.21",
     "brace-expansion@>=2.0.0 <2.1.7": "^2.1.7",
-    "@grpc/grpc-js": "^1.14.0",
     "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
     "glob@>=9.0.0 <14.0.6": "^14.0.7"
   }

@@ -141,7 +141,7 @@ export function parseTypeSpec(spec, header) {
  * @param {unknown[][]} sheet.raw 3行目以降(書式なしの生の値、日時はシリアル値)。それ以外の型に使う
  * @param {string} tz シートのタイムゾーン
  * @returns {{ docs: Record<string, unknown>[], warnings: string[] }}
- *   各ドキュメントは `_id`(id 列があれば)＋各項目。scripts/fetch-master.mjs の出力と同じ形。
+ *   各ドキュメントは `_id`(id 列があれば)＋各項目。Ver.1.0 の Firestore のダンプと同じ形。
  */
 export function convertSheet({ headers, types, formatted, raw }, tz) {
   const warnings = []
