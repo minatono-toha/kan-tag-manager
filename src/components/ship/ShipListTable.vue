@@ -326,7 +326,6 @@ import { GROUND_ATK_LABELS, groundAtkLabel } from '@/constants/groundAtk'
 const props = withDefaults(defineProps<{
   ships: ExpandedShip[]
   loading?: boolean
-  // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
   hasFiltersSelected: boolean
   displayMode: 'detail' | 'nameOnly'
   selectedEventId: number | null
@@ -335,8 +334,11 @@ const props = withDefaults(defineProps<{
   variantMap: Map<string, number>
   showUnownedShips: boolean
   sourceShips: ExpandedShip[]
+  // 値が変わったら列の絞り込みをすべて解除する(データセットの切替時に App が増やす)
+  resetKey?: number
 }>(), {
-  allShips: () => []
+  allShips: () => [],
+  resetKey: 0,
 })
 
 const emit = defineEmits<{
@@ -444,6 +446,19 @@ const closeAllPopups = () => {
   filterManager.closeAll()
   showVariantPopup.value = false
 }
+
+watch(
+  () => props.resetKey,
+  () => {
+    closeAllPopups()
+    searchQuery.value = ''
+    classSearchQuery.value = ''
+    speedFilterValue.value = ''
+    shipTypeFilter.value = []
+    nationalityFilter.value = []
+    groundAtkFilter.value = []
+  },
+)
 
 // Variant Selection Logic
 // spGroupForeign: 特攻グループ分割で別行に切り出された艦(=クリックしても選べない)。

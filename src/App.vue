@@ -82,6 +82,7 @@
               :tagMap="tagMap"
               :updateTagManagement="updateTagManagement"
               :showComment="tagManageShowComment"
+              :resetKey="datasetRevision"
               @filter-change="handleTagFilterChange"
             >
               <template #head>
@@ -113,6 +114,7 @@
               :all-ships="allShips"
               :variant-map="shipVariantMap"
               :source-ships="expandedShips"
+              :reset-key="datasetRevision"
               @update-variant="handleSafeUpdateVariant"
               @select="openModal"
               @filter-change="handleSafeShipFilterChange"
@@ -496,6 +498,7 @@ const closeModal = () => {
 
 // データセットが切り替わったら、旧データセットの内容を見せている艦のモーダルや
 // 艦種変更の確認ダイアログは閉じる(所持データ・札データの読み直しは各ストアが行う)。
+// 表の列の絞り込みは、各表が resetKey(= datasetRevision)の変化で解除する。
 const { datasetRevision } = storeToRefs(useDatasetStore())
 watch(datasetRevision, () => {
   closeModal()

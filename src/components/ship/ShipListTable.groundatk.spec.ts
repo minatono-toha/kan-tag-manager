@@ -132,4 +132,16 @@ describe('ShipListTable の対地装備列', () => {
     expect(names).toContain('千歳')
     expect(names).not.toContain('能代改二')
   })
+
+  it('resetKey が変わると列の絞り込みを解除する(データセットの切替時)', async () => {
+    const w = render()
+    await groundAtkPopup(w).vm.$emit('apply', ['大発系のみ'])
+    expect((await lastFiltered(w)).isFiltering).toBe(true)
+
+    await w.setProps({ resetKey: 1 })
+    const { names, isFiltering } = await lastFiltered(w)
+    expect(isFiltering).toBe(false)
+    expect(names).toHaveLength(6)
+    expect(groundAtkPopup(w).props('modelValue')).toEqual([])
+  })
 })

@@ -541,7 +541,6 @@ const props = withDefaults(
     sourceShips: ExpandedShip[]
     selectedEventId: number | null
     loading?: boolean
-    // ヘッダ行の送り先(ヘッダ帯)のセレクタ。未指定ならヘッダをその場に描画する。
       tagManagementData: Map<string, TagManagement>
     stageOptions: string[]
     stageTagMap: Record<string, { tagId: number; tagName: string; tagColor: string }[]>
@@ -549,9 +548,12 @@ const props = withDefaults(
     updateTagManagement: (data: TagManagement) => Promise<void>
     // 表示切替はコメント欄の出し入れのみ。他の列は常に出す。
     showComment?: boolean
+    // 値が変わったら列の絞り込みをすべて解除する(データセットの切替時に App が増やす)
+    resetKey?: number
   }>(),
   {
     showComment: false,
+    resetKey: 0,
     },
 )
 
@@ -662,6 +664,18 @@ const assignedTagIconRef = assignedTagPopup.iconRef
 const showCommentFilter = commentPopup.show
 const commentFilterPosition = commentPopup.position
 const commentIconRef = commentPopup.iconRef
+
+watch(
+  () => props.resetKey,
+  () => {
+    filterManager.closeAll()
+    assignedFilter.value = null
+    preserveFilter.value = null
+    targetStageFilter.value = []
+    assignedTagFilter.value = []
+    commentFilter.value = []
+  },
+)
 
 // Validation Alert State
 const showValidationAlert = ref(false)
