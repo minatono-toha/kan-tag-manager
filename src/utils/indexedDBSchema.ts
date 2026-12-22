@@ -23,6 +23,8 @@ export interface MetaRecord {
 
 export const META_ACTIVE_DATASET = 'activeDatasetId'
 export const META_V1_MIGRATION = 'migrationFromV1'
+// 利用者の設定(データセットによらない)。meta に `pref:<名前>` のキーで置く。
+export const META_PREF_PREFIX = 'pref:'
 
 export interface KanTagDB extends DBSchema {
   datasets: {

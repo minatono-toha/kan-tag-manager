@@ -31,6 +31,10 @@ export const useUiStore = defineStore('ui', () => {
     isSearchActive.value = isActive
   }
 
+  // 札管理表・艦船情報表の列の絞り込みが効いているか(App が反映する)。
+  // データセットの切替で絞り込みが解除されるので、切替前の確認に使う。
+  const tableFilterActive = ref(false)
+
   // 小画面向けPC推奨バナー(セッション中に一度閉じたら再表示しない)
   const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : MOBILE_NOTICE_WIDTH)
   const mobileNoticeDismissed = ref(sessionStorage.getItem(MOBILE_NOTICE_KEY) === '1')
@@ -64,6 +68,7 @@ export const useUiStore = defineStore('ui', () => {
     isSearchActive,
     toggleFilter,
     handleShipFilterChange,
+    tableFilterActive,
     windowWidth,
     mobileNoticeDismissed,
     showMobileNotice,

@@ -426,6 +426,9 @@ const filteredShipCount = computed(() => intersectedShips.value.length)
 // 艦船情報表の列の絞り込みが効いているか(未所持艦の表示切替は除く)。
 const shipListColumnFilterActive = ref(false)
 
+// データセットの切替前の確認(DatasetTabs)が見るので、ストアにも反映する。
+watch(isTableFilterActive, (active) => { ui.tableFilterActive = active }, { immediate: true })
+
 // Loop prevention: Only update if IDs change or length changes
 const handleSafeShipFilterChange = (filtered: ExpandedShip[], isActive: boolean, columnFiltered = false) => {
   // 行の同一性チェックで早期 return する経路があるので、絞り込み中の表示に使う

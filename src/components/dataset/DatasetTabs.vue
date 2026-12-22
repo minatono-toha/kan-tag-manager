@@ -72,6 +72,21 @@
       @close="showDeleteModal = false"
       @confirm="handleDeleteDataset"
     />
+
+    <BaseDialog
+      :show="switchConfirmTargetId !== null"
+      title="データセットの切り替え"
+      message="データセットを切り替えると、表の絞り込みは解除されます。"
+      confirmText="切り替える"
+      cancelText="キャンセル"
+      @confirm="handleConfirmSwitch"
+      @cancel="switchConfirmTargetId = null"
+    >
+      <label class="filter-reset-suppress mt-3 flex items-center justify-center gap-2 text-sm text-fg-muted cursor-pointer">
+        <input v-model="suppressChecked" type="checkbox" />
+        今後表示しない
+      </label>
+    </BaseDialog>
   </div>
 </template>
 
@@ -80,6 +95,9 @@ import { onMounted, ref, computed, nextTick } from 'vue'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
 import DatasetDeleteModal from './DatasetDeleteModal.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import { useUiStore } from '@/stores/uiStore'
+import { getPreference, setPreference } from '@/utils/indexedDB'
 import { formatTimestampName } from '@/utils/date'
 
 interface Dataset {
@@ -89,6 +107,7 @@ interface Dataset {
 }
 
 const datasetStore = useDatasetStore()
+const ui = useUiStore()
 const showNameModal = ref(false)
 const newDatasetName = ref('')
 const showDeleteModal = ref(false)
@@ -99,21 +118,54 @@ const editingName = ref('')
 const editInputRefs = ref<Record<string, HTMLInputElement>>({})
 
 // Guard to prevent multiple modals
-const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value)
+const isAnyModalOpen = computed(
+  () => showNameModal.value || showDeleteModal.value || switchConfirmTargetId.value !== null,
+)
 
 onMounted(() => {
    datasetStore.loadDatasets()
 })
 
-// タブを押すとその場で切り替わる(ページは再読み込みしない)。
-const switchDataset = async (id: string) => {
-  if (isAnyModalOpen.value) return
+// 切替で表の絞り込みが解除されることの確認。絞り込み中のタブ切替のときだけ出す。
+// 「今後表示しない」は IndexedDB の利用者設定に保存する(全データセット共通)。
+const PREF_SUPPRESS_FILTER_RESET_NOTICE = 'suppressFilterResetNotice'
+const switchConfirmTargetId = ref<string | null>(null)
+const suppressChecked = ref(false)
+
+const doSwitch = async (id: string) => {
   if (id === datasetStore.activeDatasetId) return
   try {
     await datasetStore.switchDataset(id)
   } catch (e) {
     console.error('Failed to switch dataset:', e)
   }
+}
+
+// タブを押すとその場で切り替わる(ページは再読み込みしない)。
+const switchDataset = async (id: string) => {
+  if (isAnyModalOpen.value) return
+  if (id === datasetStore.activeDatasetId) return
+  if (ui.tableFilterActive) {
+    const suppressed = await getPreference<boolean>(PREF_SUPPRESS_FILTER_RESET_NOTICE).catch(() => false)
+    if (!suppressed) {
+      suppressChecked.value = false
+      switchConfirmTargetId.value = id
+      return
+    }
+  }
+  await doSwitch(id)
+}
+
+const handleConfirmSwitch = async () => {
+  const id = switchConfirmTargetId.value
+  switchConfirmTargetId.value = null
+  if (!id) return
+  if (suppressChecked.value) {
+    await setPreference(PREF_SUPPRESS_FILTER_RESET_NOTICE, true).catch((e) =>
+      console.error('Failed to save preference:', e),
+    )
+  }
+  await doSwitch(id)
 }
 
 const openAddModal = () => {
@@ -127,7 +179,8 @@ const openAddModal = () => {
 const handleCreateDataset = async (name: string) => {
   const id = await datasetStore.addDataset(name)
   showNameModal.value = false
-  await switchDataset(id)
+  // 作成を決めた時点で切替は避けられないので、絞り込みの確認は出さない
+  await doSwitch(id)
 }
 
 const confirmDelete = (id: string) => {

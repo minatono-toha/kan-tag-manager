@@ -4,6 +4,7 @@ import {
   DB_NAME,
   DB_VERSION,
   META_ACTIVE_DATASET,
+  META_PREF_PREFIX,
   type DatasetRecord,
   type KanTagDB,
   type StoredTagManagement,
@@ -135,6 +136,17 @@ export async function setActiveDatasetId(id: string): Promise<void> {
   await tx.objectStore('meta').put({ key: META_ACTIVE_DATASET, value: id })
   await tx.done
   activeDatasetId = id
+}
+
+// 利用者の設定(全データセット共通)。取り込み・書き出し・データセットの削除の対象外。
+export async function getPreference<T>(name: string): Promise<T | undefined> {
+  const db = await initDB()
+  return (await db.get('meta', META_PREF_PREFIX + name))?.value as T | undefined
+}
+
+export async function setPreference(name: string, value: unknown): Promise<void> {
+  const db = await initDB()
+  await db.put('meta', { key: META_PREF_PREFIX + name, value })
 }
 
 export async function listDatasets(): Promise<DatasetRecord[]> {

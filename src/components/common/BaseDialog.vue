@@ -20,6 +20,8 @@
           <p class="text-fg text-sm whitespace-pre-line text-center leading-relaxed font-medium">
             {{ message }}
           </p>
+          <!-- 本文の下に足す要素(「今後表示しない」など) -->
+          <slot />
         </div>
         <div class="flex justify-center gap-4">
           <template v-if="type === 'confirm'">
