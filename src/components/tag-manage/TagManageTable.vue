@@ -113,6 +113,7 @@
           getTagData(ship.orig, ship.shipIndex).assigned,
           getTagData(ship.orig, ship.shipIndex).preserve,
           getTagData(ship.orig, ship.shipIndex).targetStage,
+          getTagData(ship.orig, ship.shipIndex).tagId,
           getTagData(ship.orig, ship.shipIndex).comment,
           showComment,
           getRowClass(ship.orig, ship.shipIndex),

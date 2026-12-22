@@ -453,7 +453,7 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
         stageOptions: defs.stageOptions,
         mode,
       })
-      window.location.reload()
+      // 所持データ・札データは datasetStore の更新を受けて各ストアが読み直す(再読み込み不要)
     }
   } catch (error) {
     console.error('Import Failed:', error)
@@ -472,6 +472,5 @@ const handleDestinationSelect = async (mode: 'overwrite' | 'new') => {
 
 const closeResultModal = () => {
   showResultModal.value = false
-  window.location.reload()
 }
 </script>

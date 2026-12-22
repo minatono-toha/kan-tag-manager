@@ -72,12 +72,6 @@
       @close="showDeleteModal = false"
       @confirm="handleDeleteDataset"
     />
-
-    <DatasetSwitchModal
-      :visible="showSwitchModal"
-      @close="showSwitchModal = false"
-      @confirm="handleSwitchDataset"
-    />
   </div>
 </template>
 
@@ -86,7 +80,6 @@ import { onMounted, ref, computed, nextTick } from 'vue'
 import { useDatasetStore } from '@/stores/datasetStore'
 import DatasetNameModal from './DatasetNameModal.vue'
 import DatasetDeleteModal from './DatasetDeleteModal.vue'
-import DatasetSwitchModal from './DatasetSwitchModal.vue'
 import { formatTimestampName } from '@/utils/date'
 
 interface Dataset {
@@ -99,34 +92,27 @@ const datasetStore = useDatasetStore()
 const showNameModal = ref(false)
 const newDatasetName = ref('')
 const showDeleteModal = ref(false)
-const showSwitchModal = ref(false)
 const deleteTargetId = ref<string | null>(null)
-const switchTargetId = ref<string | null>(null)
 
 const editingDatasetId = ref<string | null>(null)
 const editingName = ref('')
 const editInputRefs = ref<Record<string, HTMLInputElement>>({})
 
 // Guard to prevent multiple modals
-const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value || showSwitchModal.value)
+const isAnyModalOpen = computed(() => showNameModal.value || showDeleteModal.value)
 
 onMounted(() => {
    datasetStore.loadDatasets()
 })
 
-const switchDataset = (id: string) => {
+// タブを押すとその場で切り替わる(ページは再読み込みしない)。
+const switchDataset = async (id: string) => {
   if (isAnyModalOpen.value) return
   if (id === datasetStore.activeDatasetId) return
-  switchTargetId.value = id
-  showSwitchModal.value = true
-}
-
-const handleSwitchDataset = async () => {
-  if (switchTargetId.value) {
-    await datasetStore.switchDataset(switchTargetId.value)
-    showSwitchModal.value = false
-    switchTargetId.value = null
-    window.location.reload()
+  try {
+    await datasetStore.switchDataset(id)
+  } catch (e) {
+    console.error('Failed to switch dataset:', e)
   }
 }
 
@@ -137,13 +123,11 @@ const openAddModal = () => {
   showNameModal.value = true
 }
 
-// Creating a new dataset automatically switches to it.
-// We can reuse handleSwitchLogic or call store directly.
+// 新規作成したデータセットには自動で切り替わる。
 const handleCreateDataset = async (name: string) => {
   const id = await datasetStore.addDataset(name)
   showNameModal.value = false
-  // Auto switch
-  switchDataset(id)
+  await switchDataset(id)
 }
 
 const confirmDelete = (id: string) => {
@@ -154,10 +138,10 @@ const confirmDelete = (id: string) => {
 
 const handleDeleteDataset = async () => {
   if (deleteTargetId.value) {
-    const reloadNeeded = await datasetStore.deleteDataset(deleteTargetId.value)
+    // 使用中のデータセットを消した場合も、残りへの切替は datasetStore が済ませる(再読み込み不要)。
+    await datasetStore.deleteDataset(deleteTargetId.value)
     showDeleteModal.value = false
     deleteTargetId.value = null
-    if (reloadNeeded) window.location.reload()
   }
 }
 

@@ -1,6 +1,5 @@
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
 import type { ExpandedShip, TagManagement } from '@/types/interfaces'
 import { loadEventMaster } from '@/utils/masterData'
 import {
@@ -81,7 +80,15 @@ export async function loadEventTagDefs(eventId: number): Promise<EventTagDefs> {
   return { tagMap: tMap, stageTagMap: sTagMap, stageOptions: Array.from(stages).sort(compareStages) }
 }
 
-export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref<ExpandedShip[]>) {
+// 札の保存を遅らせる時間(連続した編集をまとめて書く)
+const SAVE_DELAY_MS = 1000
+
+export function useTagManagement(
+  selectedEventId: Ref<number | null>,
+  ships: Ref<ExpandedShip[]>,
+  // 使用中のデータセットの中身が差し替わるたびに増える番号(datasetStore.datasetRevision)。
+  datasetRevision?: Ref<number>,
+) {
   // Key format: `${orig}_${shipIndex}`
   const tagManagementData = ref<Map<string, TagManagement>>(new Map())
   const stageOptions = ref<string[]>([])
@@ -106,16 +113,22 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
     }
   }
 
+  // 読み込みの世代番号。読み込み中にさらに切り替わったとき、古い読み込みの結果は捨てる。
+  let loadGeneration = 0
+
   // Load tag management data from IndexedDB
   const loadTagManagementData = async (eventId: number, shipList: ExpandedShip[]) => {
+    const generation = ++loadGeneration
     if (!eventId || shipList.length === 0) {
       tagManagementData.value.clear()
+      loading.value = false
       return
     }
 
     loading.value = true
     try {
       const allData = await getAllTagManagementForEvent(eventId)
+      if (generation !== loadGeneration) return
       const dataMap = new Map<string, TagManagement>()
 
       // Create map from loaded data (key: `${orig}_${shipIndex}`)
@@ -143,20 +156,48 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
 
       tagManagementData.value = dataMap
     } catch (error) {
-      console.error('Error loading tag management data:', error)
+      if (generation === loadGeneration) console.error('Error loading tag management data:', error)
     } finally {
-      loading.value = false
+      if (generation === loadGeneration) loading.value = false
     }
   }
 
-  // Database save: Debounced to avoid excessive writes
-  const dbSaveDebounced = useDebounceFn(async (data: TagManagement) => {
-    try {
-      await saveTagManagement(data)
-    } catch (error) {
-      console.error('Error saving tag management data to IndexedDB:', error)
+  // 保存は一定時間まとめて遅らせる。艦ごとの最新の内容だけを持ち、時間が来たらまとめて書く。
+  // 保存先は書き込み時点の使用中データセットなので、データセットを切り替える前に
+  // flushPendingSaves で書き出しておく(切替先に書かれてしまわないように)。
+  const pendingSaves = new Map<string, TagManagement>()
+  let saveTimer: ReturnType<typeof setTimeout> | null = null
+  let flushChain: Promise<void> = Promise.resolve()
+
+  const writePendingSaves = async () => {
+    const items = Array.from(pendingSaves.values())
+    pendingSaves.clear()
+    for (const data of items) {
+      try {
+        await saveTagManagement(data)
+      } catch (error) {
+        console.error('Error saving tag management data to IndexedDB:', error)
+      }
     }
-  }, 1000)
+  }
+
+  const flushPendingSaves = (): Promise<void> => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    flushChain = flushChain.then(writePendingSaves)
+    return flushChain
+  }
+
+  const dbSaveDebounced = (data: TagManagement) => {
+    pendingSaves.set(`${data.eventId}_${data.orig}_${data.shipIndex}`, data)
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      void flushPendingSaves()
+    }, SAVE_DELAY_MS)
+  }
 
   // Update tag management data (Immediate UI feedback + debounced DB save)
   const updateTagManagement = async (data: TagManagement) => {
@@ -202,6 +243,15 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
     }
   })
 
+  // データセットが切り替わったら、旧データセットの札データを空にしてから読み直す。
+  // 艦の行(ships)は変わらないので、上の watch では拾えない。
+  if (datasetRevision) {
+    watch(datasetRevision, async () => {
+      tagManagementData.value = new Map()
+      await loadTagManagementData(selectedEventId.value ?? 0, ships.value)
+    })
+  }
+
   // Watch for ship changes
   watch(() => ships.value, async (newShips) => {
     if (selectedEventId.value && newShips.length > 0) {
@@ -217,6 +267,7 @@ export function useTagManagement(selectedEventId: Ref<number | null>, ships: Ref
     loading,
     fetchData,
     loadTagManagementData,
+    flushPendingSaves,
     updateTagManagement,
     getTagManagementForShip
   }

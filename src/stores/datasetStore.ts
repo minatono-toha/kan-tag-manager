@@ -48,6 +48,38 @@ export const useDatasetStore = defineStore('dataset', () => {
   const datasets = ref<Dataset[]>([])
   const activeDatasetId = ref<string>('')
 
+  // 使用中のデータセットの中身(所持データ・札データ)が差し替わるたびに増える番号。
+  // 切替・使用中の削除・取り込み(上書き含む)の完了後に1つ進む。
+  // 所持データ・札データの各ストアはこれを watch して読み直す(ここから各ストアは呼ばない=循環しない)。
+  const datasetRevision = ref(0)
+  const markDatasetChanged = () => {
+    datasetRevision.value++
+  }
+
+  // 使用中のデータセットを変える操作の直前に走らせる処理(札データの未保存分の書き出しなど)。
+  // 保存先は「書き込み時点の使用中データセット」なので、切り替える前に済ませておく必要がある。
+  const beforeChangeHooks: Array<() => Promise<void>> = []
+  const onBeforeDatasetChange = (hook: () => Promise<void>) => {
+    beforeChangeHooks.push(hook)
+  }
+  const runBeforeChange = async () => {
+    for (const hook of beforeChangeHooks) {
+      try {
+        await hook()
+      } catch (e) {
+        console.error('datasetStore: before-change hook failed', e)
+      }
+    }
+  }
+
+  // 切替・削除・取り込みは1つずつ順に行う(連打しても DB の使用中と画面の使用中がずれない)。
+  let operationChain: Promise<unknown> = Promise.resolve()
+  const serialized = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = operationChain.then(task, task)
+    operationChain = run.catch(() => undefined)
+    return run
+  }
+
   // v1 からの移行を含む DB の初期化を待ってから、データセット一覧と使用中のデータセットを読み込む。
   const loadDatasets = async () => {
     try {
@@ -73,9 +105,12 @@ export const useDatasetStore = defineStore('dataset', () => {
     return id
   }
 
-  // Returns true when the caller should reload the page (active dataset changed).
+  // 使用中のデータセットを消したときは true を返す(残りのデータセットに切り替わり、
+  // 所持データ・札データは datasetRevision の更新で読み直される)。
   // 消すのは v2 DB 内の該当データセットの行だけ(v1 の DB には触れない)。
-  const deleteDataset = async (id: string): Promise<boolean> => {
+  const deleteDataset = (id: string): Promise<boolean> => serialized(() => deleteDatasetNow(id))
+
+  const deleteDatasetNow = async (id: string): Promise<boolean> => {
     if (datasets.value.length <= 1) return false
 
     const isActive = id === activeDatasetId.value
@@ -87,9 +122,16 @@ export const useDatasetStore = defineStore('dataset', () => {
 
     try {
       // 使用中を消す場合は先に切り替えておく(途中で失敗しても使用中が存在しない状態にならない)。
-      if (isActive) await setActiveDatasetId(fallback.id)
+      if (isActive) {
+        await runBeforeChange()
+        await setActiveDatasetId(fallback.id)
+      }
       await deleteDatasetData(id)
       datasets.value = datasets.value.filter((d) => d.id !== id)
+      if (isActive) {
+        activeDatasetId.value = fallback.id
+        markDatasetChanged()
+      }
       return isActive
     } catch (e) {
       console.error('datasetStore: Error deleting dataset:', e)
@@ -97,11 +139,16 @@ export const useDatasetStore = defineStore('dataset', () => {
     }
   }
 
-  // Switches the active dataset and asks the caller to reload to reset all stores.
-  const switchDataset = async (id: string): Promise<void> => {
-    await setActiveDatasetId(id)
-    activeDatasetId.value = id
-  }
+  // 使用中のデータセットを切り替える。ページの再読み込みはせず、datasetRevision の更新で
+  // 所持データ・札データが読み直される。
+  const switchDataset = (id: string): Promise<void> =>
+    serialized(async () => {
+      if (id === activeDatasetId.value) return
+      await runBeforeChange()
+      await setActiveDatasetId(id)
+      activeDatasetId.value = id
+      markDatasetChanged()
+    })
 
   const renameDataset = async (id: string, newName: string) => {
     const ds = datasets.value.find((d) => d.id === id)
@@ -111,7 +158,10 @@ export const useDatasetStore = defineStore('dataset', () => {
     }
   }
 
-  const importDataset = async (options: ImportFleetOptions): Promise<void> => {
+  const importDataset = (options: ImportFleetOptions): Promise<void> =>
+    serialized(() => importDatasetNow(options))
+
+  const importDatasetNow = async (options: ImportFleetOptions): Promise<void> => {
     const {
       fileContent,
       newDatasetName,
@@ -125,6 +175,7 @@ export const useDatasetStore = defineStore('dataset', () => {
     const { parseFleetAnalysisJSON } = await import('@/utils/fleetAnalysisParser')
     const parsed = parseFleetAnalysisJSON(fileContent)
 
+    await runBeforeChange()
     const originalId = await getActiveDatasetId()
     const newDataset: Dataset | null = mode === 'new' ? newDatasetRecord(newDatasetName) : null
     const targetId = newDataset ? newDataset.id : originalId
@@ -206,7 +257,11 @@ export const useDatasetStore = defineStore('dataset', () => {
       ['userShips', 'tagManagement'],
       newDataset ? { createDataset: newDataset, activate: true } : undefined,
     )
-    if (newDataset) datasets.value.push(newDataset)
+    if (newDataset) {
+      datasets.value.push(newDataset)
+      activeDatasetId.value = newDataset.id
+    }
+    markDatasetChanged()
   }
 
   const exportDataset = async (_allShips: Ship[], selectedEventId: number) => {
@@ -346,22 +401,27 @@ export const useDatasetStore = defineStore('dataset', () => {
     }
 
     // 削除・書き込み(新規ならデータセット作成も)を 1 トランザクションで行う。
-    if (mode === 'new') {
-      const name = newDatasetName || `CSV Import ${new Date().toLocaleString()}`
-      const newDataset = newDatasetRecord(name)
-      await replaceDatasetData(
-        newDataset.id,
-        { userShips: batch },
-        ['userShips', 'tagManagement'],
-        { createDataset: newDataset, activate: true },
-      )
-      datasets.value.push(newDataset)
-    } else {
-      await replaceDatasetData(await getActiveDatasetId(), { userShips: batch }, [
-        'userShips',
-        'tagManagement',
-      ])
-    }
+    await serialized(async () => {
+      await runBeforeChange()
+      if (mode === 'new') {
+        const name = newDatasetName || `CSV Import ${new Date().toLocaleString()}`
+        const newDataset = newDatasetRecord(name)
+        await replaceDatasetData(
+          newDataset.id,
+          { userShips: batch },
+          ['userShips', 'tagManagement'],
+          { createDataset: newDataset, activate: true },
+        )
+        datasets.value.push(newDataset)
+        activeDatasetId.value = newDataset.id
+      } else {
+        await replaceDatasetData(await getActiveDatasetId(), { userShips: batch }, [
+          'userShips',
+          'tagManagement',
+        ])
+      }
+      markDatasetChanged()
+    })
 
     return { success: successCount, excluded }
   }
@@ -369,6 +429,8 @@ export const useDatasetStore = defineStore('dataset', () => {
   return {
     datasets,
     activeDatasetId,
+    datasetRevision,
+    onBeforeDatasetChange,
     loadDatasets,
     addDataset,
     deleteDataset,

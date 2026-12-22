@@ -236,7 +236,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { Ship, ExpandedShip } from '@/types/interfaces'
 import type { AttackSortMode } from '@/types/ui'
 import ShipFilterTabs from './components/ship/ShipFilterTabs.vue'
@@ -258,6 +258,7 @@ import { useUiStore } from '@/stores/uiStore'
 import { useTagStore } from '@/stores/tagStore'
 import { useMasterStore } from '@/stores/masterStore'
 import { useOwnershipStore } from '@/stores/ownershipStore'
+import { useDatasetStore } from '@/stores/datasetStore'
 import { useShipListStore } from '@/stores/shipListStore'
 import { useMasterDataStatus } from '@/composables/useMasterDataStatus'
 import { tagManageTableWidth } from '@/constants/tagManageColumns'
@@ -492,6 +493,14 @@ const closeModal = () => {
   modalShips.value = []
   modalShipIndex.value = 0
 }
+
+// データセットが切り替わったら、旧データセットの内容を見せている艦のモーダルや
+// 艦種変更の確認ダイアログは閉じる(所持データ・札データの読み直しは各ストアが行う)。
+const { datasetRevision } = storeToRefs(useDatasetStore())
+watch(datasetRevision, () => {
+  closeModal()
+  cancelTypeChange()
+})
 
 // モーダルで未着任の艦の札を変更したときの自動着任。所持数は
 // グルーピングID(spGroupId)で数えているため、系統ID(orig)ではなくそちらで増やす。
